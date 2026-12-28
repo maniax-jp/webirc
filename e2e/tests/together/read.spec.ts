@@ -101,11 +101,13 @@ test('T54 読み終えて少したってから触れると、「ここから未�
   await touch();
   await expect(line).toBeHidden();
   expect(await said(phone, '未読 1').boundingBox()).toEqual(place); // ほかの行は動かない
-  // 見ていない間に届くと、そこに引き直す
+  // 見ていない間に届くと、そこに引き直す。隠れた画面は描かれないので、描くのを待つ処理が、表に戻るまで動かないようにしておく
   await hide(phone, true);
+  await phone.clock.pauseAt(Date.now() + 6_000);
   kuro.say(room.name, '見ていない間に届いた');
   await expect(said(phone, '見ていない間に届いた')).toBeVisible();
   await hide(phone, false);
+  await phone.clock.resume();
   await expect(line).toBeVisible();
   await expect(phone.locator('.newline + .m p')).toHaveText('見ていない間に届いた');
 });

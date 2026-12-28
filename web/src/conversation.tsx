@@ -180,24 +180,34 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
     return () => clearTimeout(timer);
   });
 
+  const reading = useComputed(() => watching.value === id && bottom.value);
+  // 見ていない間に届いたら、そこに線を引き直す。useSignalEffect は、次に描くときまで待つ。
+  // その間に画面が表に戻ると、見ていたことになってしまうので、使わない
+  useEffect(
+    () =>
+      effect(() => {
+        const c = store.conversations.value.get(id);
+        if (c?.unread && !reading.value && complete(id)) line.value = c.readId;
+      }),
+    [],
+  );
   const seen = useRef(live.peek());
   useSignalEffect(() => {
     const c = store.conversations.value.get(id);
     const last = store.logOf(id).value?.messages.at(-1);
-    const reading = watching.value === id && bottom.value;
     if (!c || !last || !complete(id)) return;
     const resumed = seen.current !== live.value;
     seen.current = live.value;
-    if (!c.unread) return;
-    if (!reading || resumed) line.value = c.readId; // まだ見ていないので、線を引き直す
-    if (reading && resumed) {
+    if (!c.unread || !reading.value) return;
+    if (resumed) {
       // 開いたときと同じように、未読の始まりから見せる。既読にするのは、下まで見てから
+      line.value = c.readId;
       bottom.value = false;
       const show = () => {
         jump.value++;
       };
       loadUntil(id, c.readId).then(show, show);
-    } else if (reading) {
+    } else {
       store.markRead(id, last.id);
       store.trim(id, 2000); // 開いたまま何日もたったとき
     }
@@ -205,7 +215,9 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
 
   // いちばん下まで読んで少したった後に、画面に触れるか、キーを押したら、線を消す
   const passed = useSignal<number | null>(null); // 消した線
-  const done = useComputed(() => line.value !== passed.value && bottom.value && watching.value === id);
+  const done = useComputed(
+    () => line.value !== passed.value && reading.value && !store.conversations.value.get(id)?.unread,
+  );
   useSignalEffect(() => {
     if (!done.value) return;
     const erase = () => {
