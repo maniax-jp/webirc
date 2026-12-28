@@ -28,7 +28,6 @@ const (
 	pongWait       = 60 * time.Second
 	nickInterval   = 60 * time.Second
 	stableAfter    = 5 * time.Minute // これ以上つながったら、再接続の間隔を最初に戻す
-	sendInterval   = 2 * time.Second
 	sendBurst      = 5
 	joinInterval   = time.Second
 	joinsAtOnce    = 5
@@ -52,6 +51,8 @@ type Config struct {
 	Name      string
 	Password  string
 	Version   string // CTCP VERSION への返事
+
+	SendInterval time.Duration // 続けて送るときの間隔。sendBurst 件までは待たない
 
 	RootCAs *x509.CertPool                                                       // 省くと、システムが信頼する発行元を使う
 	Dial    func(ctx context.Context, network, address string) (net.Conn, error) // 省くと普通につなぐ
@@ -509,12 +510,12 @@ func joinLine(channels []Channel) string {
 	return Line("JOIN", params...)
 }
 
-// flushQueue は、続けて 5 件まではすぐ送り、その後は 2 秒に 1 件ずつ送る。
+// flushQueue は、続けて 5 件まではすぐ送り、その後は間隔をあけて 1 件ずつ送る。
 func (s *session) flushQueue(now time.Time, due func(time.Time) bool) error {
-	c := s.c
+	c, interval := s.c, s.c.cfg.SendInterval
 	for {
 		c.mu.Lock()
-		if len(c.queue) == 0 || !due(s.sendAt.Add(-(sendBurst-1)*sendInterval)) {
+		if len(c.queue) == 0 || !due(s.sendAt.Add(-(sendBurst-1)*interval)) {
 			c.mu.Unlock()
 			return nil
 		}
@@ -531,7 +532,7 @@ func (s *session) flushQueue(now time.Time, due func(time.Time) bool) error {
 		if s.sendAt.Before(now) {
 			s.sendAt = now
 		}
-		s.sendAt = s.sendAt.Add(sendInterval)
+		s.sendAt = s.sendAt.Add(interval)
 		if o.ref != "" {
 			c.emit(Sent{Ref: o.ref, Time: time.Now()})
 		}

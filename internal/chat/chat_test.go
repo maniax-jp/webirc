@@ -549,7 +549,7 @@ func TestSend(t *testing.T) {
 
 		// 空行は送らない。同じ識別子で 3 回頼まれても、1 回しか送らない
 		for range 3 {
-			if r, err := w.send(id, "一\r\n\n  \n二\n三", "a"); err != nil || r.Done {
+			if r, err := w.send(id, "一\r\n\n  \n二\n三", "a"); err != nil || r.Done || !r.Queued {
 				t.Fatal(r, err)
 			}
 		}
@@ -742,7 +742,7 @@ func TestCommandResults(t *testing.T) {
 		if _, err := try("/topic x", "TOPIC #a x", ":irc.test 482 Jiro #a :You are not channel operator"); err == nil || err.Error() != "トピックを変えられません: オペ権限がありません" {
 			t.Errorf("トピックの失敗: %v", err)
 		}
-		if _, err := try("/topic 話題", "TOPIC #a 話題", ":Jiro!~taro@client.test TOPIC #a :話題"); err != nil || w.conv("main", "#a").Topic != "話題" {
+		if r, err := try("/topic 話題", "TOPIC #a 話題", ":Jiro!~taro@client.test TOPIC #a :話題"); err != nil || r.Queued || w.conv("main", "#a").Topic != "話題" {
 			t.Errorf("トピックの変更: %v", err)
 		}
 		if r, err := try("/join #b", "JOIN #b", ":Jiro!~taro@client.test JOIN #b"); err != nil || r.Open != w.conv("main", "#b").ID {

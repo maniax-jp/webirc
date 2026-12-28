@@ -1,0 +1,157 @@
+// 読む: 届いた発言の表示、既読、さかのぼり
+import type { Page } from '@playwright/test';
+import { arrived, expect, openRoom, said, site, test, texts } from '../../lib/site.ts';
+
+const row = (page: Page, name: string) => page.locator('.row', { hasText: name });
+const badge = (page: Page, name: string) => row(page, name).locator('.badge');
+
+test('T3 画面を開いていない間に届いた発言が、未読として残る', async ({ kuro, room, api, phone }) => {
+  kuro.say(room.name, '1 つ目', '2 つ目', '3 つ目');
+  await arrived(api, room, '3 つ目');
+  await phone.goto(site);
+  await expect(badge(phone, room.name)).toHaveText('3');
+  await expect(row(phone, room.name).locator('.last')).toHaveText(`${kuro.nick}: 3 つ目`);
+  await row(phone, room.name).click();
+  await expect(phone.locator('.log .m:not(.sys)')).toHaveCount(3);
+  // 線は、入退室の行の後、最初の未読の前に入る
+  await expect(phone.locator('.newline + .m p')).toHaveText('1 つ目');
+});
+
+test('T53 届いた発言が、開いているすべての画面に 1 秒以内に出る', async ({ kuro, room, phone, pc }) => {
+  await Promise.all([openRoom(phone, room), openRoom(pc, room)]);
+  await expect(pc.locator('.sub')).toContainText('2人');
+  for (let i = 1; i <= 5; i++) {
+    const sent = Date.now();
+    kuro.say(room.name, `合図 ${i}`);
+    const seen = (page: Page) =>
+      said(page, `合図 ${i}`)
+        .waitFor()
+        .then(() => Date.now() - sent);
+    const times = await Promise.all([seen(phone), seen(pc)]);
+    expect(Math.max(...times)).toBeLessThan(1000);
+  }
+});
+
+test('T54 iPhone で読むと PC の未読も消え、線は開いたときの位置に残る', async ({
+  kuro,
+  room,
+  api,
+  phone,
+  pc,
+}) => {
+  kuro.say(room.name, '未読 1', '未読 2');
+  await arrived(api, room, '未読 2');
+  await pc.goto(`${site}#/settings`); // PC では、別の画面を開いておく
+  await expect(badge(pc, room.name)).toHaveText('2');
+  await openRoom(phone, room);
+  await expect(badge(pc, room.name)).toHaveCount(0);
+  await expect(phone.locator('.newline + .m p')).toHaveText('未読 1');
+  // 見ている間に届いたものは、すぐ既読になる。線は動かない
+  kuro.say(room.name, '見ている間に届いた');
+  await expect(said(phone, '見ている間に届いた')).toBeVisible();
+  await expect(phone.locator('.newline + .m p')).toHaveText('未読 1');
+  await expect(row(pc, room.name).locator('.last')).toContainText('見ている間に届いた');
+  await expect(badge(pc, room.name)).toHaveCount(0);
+});
+
+test('T55 上へさかのぼっている間は、既読にならない', async ({ kuro, room, api, phone, pc }) => {
+  kuro.say(room.name, ...Array.from({ length: 80 }, (_, i) => `前 ${i + 1}`));
+  await arrived(api, room, '前 80');
+  await api.read(room.id);
+  await pc.goto(`${site}#/settings`);
+  await openRoom(phone, room);
+  await phone.locator('.log').evaluate((log) => {
+    log.scrollTop = -600;
+  });
+  await expect(phone.getByRole('button', { name: '最新へ' })).toBeVisible();
+  kuro.say(room.name, 'さかのぼっている間に届いた');
+  await expect(badge(pc, room.name)).toHaveText('1');
+  await phone.waitForTimeout(500);
+  await expect(badge(pc, room.name)).toHaveText('1');
+  // 下まで戻ると、既読になる。線は、まだ見ていなかったところに引く
+  await phone.getByRole('button', { name: '最新へ' }).click();
+  await expect(badge(pc, room.name)).toHaveCount(0);
+  await expect(phone.locator('.newline + .m p')).toHaveText('さかのぼっている間に届いた');
+});
+
+test('T55 3 分間操作がない間は、既読にならない', async ({ kuro, room, api, phone, pc }) => {
+  await pc.goto(`${site}#/settings`);
+  await phone.clock.install();
+  await openRoom(phone, room);
+  await phone.clock.fastForward('02:50');
+  kuro.say(room.name, '3 分より前');
+  await expect(said(phone, '3 分より前')).toBeVisible();
+  await arrived(api, room, '3 分より前');
+  await expect(badge(pc, room.name)).toHaveCount(0);
+  await phone.clock.fastForward('00:20');
+  await phone.locator('.log').waitFor();
+  kuro.say(room.name, '3 分より後');
+  await expect(badge(pc, room.name)).toHaveText('1');
+  await phone.waitForTimeout(500);
+  await expect(badge(pc, room.name)).toHaveText('1');
+  await phone.locator('.log').tap(); // 触ると、見ていることになる
+  await expect(badge(pc, room.name)).toHaveCount(0);
+});
+
+test('T55 画面が隠れている間は、既読にならない', async ({ kuro, room, phone, pc }) => {
+  await pc.goto(`${site}#/settings`);
+  await openRoom(phone, room);
+  await hide(phone, true);
+  kuro.say(room.name, '隠れている間に届いた');
+  await expect(badge(pc, room.name)).toHaveText('1');
+  await phone.waitForTimeout(500);
+  await expect(badge(pc, room.name)).toHaveText('1');
+  await hide(phone, false);
+  await expect(badge(pc, room.name)).toHaveCount(0);
+  await expect(phone.locator('.newline + .m p')).toHaveText('隠れている間に届いた');
+});
+
+/** 画面が隠れたことにする。Playwright には隠す方法がない */
+async function hide(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (hidden ? 'hidden' : 'visible'),
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+test('T42 1,000 件をさかのぼっても、抜けと重複がなく、読んでいる位置が動かない', async ({
+  kuro,
+  room,
+  api,
+  phone,
+}) => {
+  const all = Array.from({ length: 1000 }, (_, i) => `行 ${i + 1}`);
+  kuro.say(room.name, ...all);
+  await arrived(api, room, '行 1000');
+  await api.read(room.id);
+  await openRoom(phone, room);
+  await expect(said(phone, '行 1000')).toBeVisible();
+  // 画面の中ほどにある行の位置が、読み込みや新着の前後で変わらないことを、毎回の描画で確かめる
+  const moved = await phone.locator('.log').evaluate(async (log) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const middle = log.getBoundingClientRect().top + log.clientHeight / 2;
+    let worst = 0;
+    for (let i = 0; i < 400 && log.querySelector('.more, .m')?.className !== 'm sys'; i++) {
+      log.scrollTop -= 300;
+      const rows = [...log.querySelectorAll('.m')];
+      const mark = rows.find((r) => r.getBoundingClientRect().bottom > middle) as Element;
+      const before = mark.getBoundingClientRect().top;
+      for (let f = 0; f < 3; f++) {
+        await frame();
+        worst = Math.max(worst, Math.abs(mark.getBoundingClientRect().top - before));
+      }
+    }
+    return worst;
+  });
+  expect(moved).toBeLessThan(2);
+  kuro.say(room.name, '途中で届いた 1', '途中で届いた 2');
+  const first = said(phone, '行 1');
+  await expect(first).toBeVisible();
+  const before = await first.boundingBox();
+  await expect(said(phone, '途中で届いた 2')).toBeAttached();
+  expect((await first.boundingBox())?.y).toBeCloseTo(before?.y as number, 0);
+  expect(await texts(phone)).toEqual([...all, '途中で届いた 1', '途中で届いた 2']);
+});

@@ -76,6 +76,7 @@ networks:
     tls_verify: false
     nick: Taro2
     password_env: SUB_PASSWORD
+    send_interval: 0
 auto:
   new_channel_mode: ""
   give_op: false
@@ -104,6 +105,9 @@ log:
 	if sub.Servers[0] != "irc.example.net:6697" || sub.Encoding != "iso-2022-jp" || sub.VerifyTLS() || sub.Nick != "Taro2" || sub.Password != "himitsu" {
 		t.Errorf("sub が違う: %+v", sub)
 	}
+	if main.SendEvery() != 2*time.Second || sub.SendEvery() != 0 {
+		t.Errorf("送信の間隔が違う: %v, %v", main.SendEvery(), sub.SendEvery())
+	}
 	if a := c.Auto; a.NewChannelMode != "" || a.GiveOp || a.RegainOp || a.Title.Enabled || c.Log.Text {
 		t.Errorf("止めた機能が止まっていない: %+v %+v", a, c.Log)
 	}
@@ -126,6 +130,7 @@ func TestMistakes(t *testing.T) {
 		"# のないチャンネル名":      {base + "    channels: [\"雑談\"]\n", 8, "# などの記号"},
 		"同じチャンネル":          {base + "    channels:\n      - \"#Abc\"\n      - \"#abc\"\n", 10, "2 回"},
 		"チャンネル名のカンマ":       {base + "    channels: [\"#a,#b\"]\n", 8, "使えない文字"},
+		"送信の間隔":            {base + "    send_interval: -1\n", 8, "send_interval"},
 		"環境変数がない":          {base + "    password_env: NOT_SET\n", 8, "環境変数 NOT_SET がありません"},
 		"知らないネットワークを除外":    {base + "auto:\n  title:\n    exclude: [\"#a@sub\"]\n", 10, "networks にない"},
 		"待ち時間が逆":           {base + "auto:\n  give_op_wait: [5, 2]\n", 9, "give_op_wait"},

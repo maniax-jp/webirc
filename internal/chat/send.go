@@ -12,6 +12,7 @@ import (
 
 // SendResult は、発言や命令を受け付けた結果。
 type SendResult struct {
+	Queued     bool     `json:"queued,omitempty"`     // 発言として受け付けた。送り終えると message の知らせが届く
 	Unsendable []string `json:"unsendable,omitempty"` // このネットワークでは送れない文字。送っていないので、確認が要る
 	Open       int64    `json:"open,omitempty"`       // 次に開く会話
 	Done       bool     `json:"done,omitempty"`       // 同じ識別子の発言を、前に送り終えている
@@ -97,7 +98,7 @@ func cleanLines(text string) []string {
 // speak は、発言を送る順番待ちに入れる。
 func (h *Hub) speak(c *conversation, kind store.Kind, lines []string, clientID string, replace bool) (SendResult, error) {
 	if h.sends[clientID] != nil { // 送っている途中
-		return SendResult{}, nil
+		return SendResult{Queued: true}, nil
 	}
 	done, err := h.store.CountSent(clientID)
 	if err != nil {
@@ -121,7 +122,10 @@ func (h *Hub) speak(c *conversation, kind store.Kind, lines []string, clientID s
 	if len(bad) > 0 {
 		return SendResult{Unsendable: bad}, nil
 	}
-	return SendResult{}, h.queue(&send{clientID: clientID, conv: c, kind: kind, parts: parts[done:], done: done})
+	if err := h.queue(&send{clientID: clientID, conv: c, kind: kind, parts: parts[done:], done: done}); err != nil {
+		return SendResult{}, err
+	}
+	return SendResult{Queued: true}, nil
 }
 
 func (h *Hub) cannotSpeak(c *conversation) error {

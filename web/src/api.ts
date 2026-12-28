@@ -1,0 +1,56 @@
+// サーバの API を呼ぶ
+import { signal } from '@preact/signals';
+
+/** ログインしていないとわかったら true になる */
+export const loggedOut = signal(false);
+
+/** サーバが、理由を付けて断った */
+export class Refused extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** サーバに届かなかったか、返事が届かなかった */
+export class Unreachable extends Error {}
+
+const patience = 20_000; // 参加などは、IRC サーバの返事を 15 秒まで待つ
+
+export async function call<T = unknown>(
+  method: string,
+  path: string,
+  body?: unknown,
+  wait = patience,
+): Promise<T> {
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(`api/${path}`, {
+      method,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(wait),
+      cache: 'no-store',
+    });
+    text = await response.text();
+  } catch {
+    throw new Unreachable('サーバにつながりません');
+  }
+  if (response.ok) return JSON.parse(text) as T;
+  if (response.status === 401 && path !== 'login') loggedOut.value = true;
+  if (response.status === 502 || response.status === 503 || response.status === 504) {
+    throw new Unreachable('サーバが動いていません'); // 入れ替えの途中など
+  }
+  let message = '';
+  try {
+    message = (JSON.parse(text) as { error: string }).error;
+  } catch {
+    // サーバの手前(nginx など)が返した誤り
+  }
+  throw new Refused(response.status, message || `サーバが誤りを返しました(${response.status})`);
+}
+
+/** 失敗の理由を、利用者に見せる文にする */
+export const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));

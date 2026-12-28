@@ -1,0 +1,58 @@
+# 通しのテストの環境。run.sh から使う。外の IRC サーバにはつながない
+name: webirc-e2e
+
+x-webirc: &webirc
+  image: ${WEBIRC_IMAGE:-webirc:dev}
+  user: "${UID}:${GID}"
+  environment:
+    TZ: Asia/Tokyo
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  healthcheck:
+    test: ["CMD", "/webirc", "healthcheck"]
+    interval: 1s
+    retries: 20
+
+services:
+  irc:
+    image: lscr.io/linuxserver/ngircd:27-r1-ls173
+    entrypoint: ["ngircd", "-n", "-f", "/ngircd.conf"]
+    volumes: ["./ngircd.conf:/ngircd.conf:ro"]
+  webirc:
+    <<: *webirc
+    depends_on: [irc]
+    volumes: ["./run/one/config:/config:ro", "./run/one/data:/data"]
+  webirc2:
+    <<: *webirc
+    depends_on: [irc]
+    volumes: ["./run/two/config:/config:ro", "./run/two/data:/data"]
+  web:
+    image: nginx:stable-alpine
+    depends_on: [webirc, webirc2]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf:ro", "./run/tls:/tls:ro"]
+  tests:
+    build: .
+    profiles: [tests]
+    user: "${UID}:${GID}"
+    group_add: ["${DOCKER_GID}"]
+    ipc: host
+    environment:
+      HOME: /tmp
+      TZ: Asia/Tokyo
+      CI: ${CI:-}
+      ALONE: ${ALONE:-}
+      # テストの中から、この compose.yml でコンテナを作り直すために渡す
+      HOST_DIR: ${HOST_DIR:-}
+      UID: ${UID}
+      GID: ${GID}
+      DOCKER_GID: ${DOCKER_GID}
+      WEBIRC_IMAGE: ${WEBIRC_IMAGE:-webirc:dev}
+    volumes:
+      - ./compose.yml:/e2e/compose.yml:ro
+      - ./lib:/e2e/lib:ro
+      - ./tests:/e2e/tests:ro
+      - ./playwright.config.ts:/e2e/playwright.config.ts:ro
+      - ./run:/e2e/run
+      - ./results:/e2e/results
+      - /var/run/docker.sock:/var/run/docker.sock

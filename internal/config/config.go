@@ -59,6 +59,8 @@ type Network struct {
 	PasswordEnv string   `yaml:"password_env"` // サーバパスワードを入れた環境変数の名前
 	Channels    []string `yaml:"channels"`     // 「#名前」か「#名前 キー」
 
+	SendInterval *int `yaml:"send_interval"` // 秒
+
 	Password string `yaml:"-"`
 }
 
@@ -84,6 +86,14 @@ type Log struct {
 
 // VerifyTLS は、サーバ証明書を検査するかを返す。
 func (n *Network) VerifyTLS() bool { return n.TLSVerify == nil || *n.TLSVerify }
+
+// SendEvery は、続けて送るときの間隔を返す。
+func (n *Network) SendEvery() time.Duration {
+	if n.SendInterval == nil {
+		return 2 * time.Second
+	}
+	return time.Duration(*n.SendInterval) * time.Second
+}
 
 // Channel は、自動で参加するチャンネル。
 type Channel struct {
@@ -346,6 +356,10 @@ func (v *checker) checkNetwork(path string, n *Network, nick string) {
 			v.add(path+".password_env", "環境変数 %s に改行が入っています", n.PasswordEnv)
 		}
 		n.Password = value
+	}
+
+	if n.SendInterval != nil && (*n.SendInterval < 0 || *n.SendInterval > 60) {
+		v.add(path+".send_interval", "send_interval は 0 から 60 までの秒数で書いてください: %d", *n.SendInterval)
 	}
 
 	seen := map[string]bool{}

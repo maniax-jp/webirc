@@ -31,7 +31,7 @@ type fixture struct {
 }
 
 func baseConfig() irc.Config {
-	return irc.Config{Servers: []string{"one:6667"}, Nick: "Taro", User: "taro", Name: "たろう", Version: "webirc"}
+	return irc.Config{Servers: []string{"one:6667"}, Nick: "Taro", User: "taro", Name: "たろう", Version: "webirc", SendInterval: 2 * time.Second}
 }
 
 // bubble は、仮想の時計の中でテストを動かす。偽のサーバの準備ができたら f.begin を呼ぶ。
@@ -457,6 +457,27 @@ func TestSendInterval(t *testing.T) {
 		for i := range 6 {
 			if got, want := c.Next().At.Sub(start), time.Duration(max(0, i-4))*2*time.Second; got != want {
 				t.Errorf("休んだ後の %d 件目が %v 後, want %v", i, got, want)
+			}
+		}
+	})
+}
+
+// T13: 間隔を 0 にすると、続けて送る。
+func TestNoSendInterval(t *testing.T) {
+	cfg := baseConfig()
+	cfg.SendInterval = 0
+	bubble(t, cfg, func(t *testing.T, f *fixture) {
+		f.begin()
+		c := f.Accept()
+		c.Login("Taro")
+		wait[irc.Online](t, f)
+		start := time.Now()
+		for range 50 {
+			f.client.Send("PRIVMSG #a x", "")
+		}
+		for i := range 50 {
+			if got := c.Next().At.Sub(start); got != 0 {
+				t.Fatalf("%d 件目が %v 後", i, got)
 			}
 		}
 	})

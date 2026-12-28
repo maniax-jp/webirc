@@ -45,7 +45,7 @@ func (n *network) start() {
 	client := irc.NewClient(irc.Config{
 		Servers: slices.Clone(n.cfg.Servers), TLS: n.cfg.TLS, VerifyTLS: n.cfg.VerifyTLS(), Charset: n.charset(),
 		Nick: n.cfg.Nick, User: h.cfg.User.User, Name: h.cfg.User.Name, Password: n.cfg.Password,
-		Version: "webirc " + h.version, Dial: h.dial, Logger: h.log.With("ネットワーク", n.cfg.Name),
+		Version: "webirc " + h.version, SendInterval: n.cfg.SendEvery(), Dial: h.dial, Logger: h.log.With("ネットワーク", n.cfg.Name),
 	}, func(e irc.Event) {
 		h.post(func() { n.handle(e) })
 	})

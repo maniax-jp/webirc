@@ -31,6 +31,7 @@ networks:
     # tls_verify: false           # 自己署名の証明書を使うサーバにつなぐとき
     # nick: Taro2                 # このネットワークだけ nick を変えるとき
     # password_env: SUB_PASSWORD  # サーバパスワードを入れた環境変数の名前
+    # send_interval: 0            # 続けて送るとき、6 行目からあける間隔(秒)。省くと 2。自分のサーバなら 0 でもよい
     channels:
       - "#予備の部屋"
 
