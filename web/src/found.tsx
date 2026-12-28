@@ -1,11 +1,12 @@
 // いくつかの会話から集めた発言の一覧。キーワードと検索の画面で使う
-import { type Signal, signal } from '@preact/signals';
+import { effect, type Signal, signal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
-import { call, reasonOf } from './api';
+import { useLayoutEffect } from 'preact/hooks';
+import { call, loggedOut, reasonOf } from './api';
 import { nickColor } from './format';
 import { labelOf } from './list';
 import { longTime } from './log';
+import { usePlace } from './place';
 import * as store from './store';
 import type { Found, Message, Source } from './types';
 import { Body, Cover } from './ui';
@@ -13,16 +14,19 @@ import { Body, Cover } from './ui';
 const page = 50;
 const loadAhead = 1000; // 下端までこれより近づいたら、続きを読み込む
 
-/** 読み足していく一覧。画面を離れても残しておき、戻ったときに同じ位置を見せる */
+/** 読み足していく一覧。画面を離れても残しておき、戻ったときにすぐ見せる */
 export class Feed {
   readonly found: Signal<Found | null> = signal(null);
   readonly problem = signal('');
   readonly busy = signal(false);
-  scrolled = 0;
   private latest = 0; // 最後に始めた読み込み
 
   /** path は、読み込む API。続きを読むときは、後ろに条件を足す */
-  constructor(private path: () => string) {}
+  constructor(private path: () => string) {
+    effect(() => {
+      if (loggedOut.value) this.clear();
+    });
+  }
 
   /** 読み直す。keep なら、続きまで読んであった分を残して、新しいものを足す */
   async reload(keep = false): Promise<void> {
@@ -40,7 +44,6 @@ export class Feed {
       };
       return;
     }
-    if (!keep) this.scrolled = 0;
     this.found.value = got;
   }
 
@@ -63,7 +66,6 @@ export class Feed {
     this.found.value = null;
     this.problem.value = '';
     this.busy.value = false;
-    this.scrolled = 0;
   }
 
   /** 読み込む。待っている間に別の読み込みが始まったら、結果を捨てて null を返す */
@@ -94,25 +96,15 @@ interface Props {
 }
 
 export function FoundList({ feed, words, empty, fresh = false, selected, children }: Props) {
-  const box = useRef<HTMLDivElement>(null);
   const found = feed.found.value;
+  const box = usePlace(found);
   const more = () => {
     const b = box.current;
     if (b && b.scrollHeight - b.scrollTop - b.clientHeight < loadAhead) feed.next();
   };
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = feed.scrolled;
-  }, [feed.found.value === null]);
   useLayoutEffect(more, [found]);
   return (
-    <div
-      class="results"
-      ref={box}
-      onScroll={(e) => {
-        feed.scrolled = e.currentTarget.scrollTop;
-        more();
-      }}
-    >
+    <div class="results" ref={box} onScroll={more}>
       {children}
       {feed.problem.value && <p class="notice">{feed.problem.value}</p>}
       {found?.messages.map((m) => (
@@ -145,7 +137,7 @@ function Item({ message: m, source, words, fresh, selected }: ItemProps) {
   if (fresh && conv && m.id > conv.readId) names.push('new');
   if (selected) names.push('selected');
   return (
-    <div class={names.join(' ')}>
+    <div class={names.join(' ')} data-id={m.id}>
       <time>{longTime(m.time)}</time>
       <From source={conv ?? source} />
       <p>

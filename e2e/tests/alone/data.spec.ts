@@ -15,7 +15,7 @@ import {
 
 interface Found {
   messages: { id: number; conv: number; body: string; time: number }[];
-  convs: Record<string, { network: string; name: string; listed: boolean }>;
+  convs: Record<string, { network: string; name: string; kind: string }>;
 }
 
 const two = 'run/two/data';
@@ -87,7 +87,7 @@ test('T48 過去ログを取り込むと、会話の上に続きが出て、入�
   await expect(pc.locator('.row', { hasText: '#なくなった' })).toHaveCount(0);
   const { messages, convs } = await second.call<Found>('GET', `search?q=${word}`);
   const [found] = messages as [Found['messages'][0]];
-  expect(convs[found.conv]).toEqual({ network: 'main', name: '#なくなった', listed: false });
+  expect(convs[found.conv]).toMatchObject({ network: 'main', name: '#なくなった', kind: 'channel' });
 });
 
 test('T51 動かしたまま作った写しで起動すると、発言と設定がそろっている', async ({

@@ -64,6 +64,40 @@ test('T71 PC では、キーで会話を移り、直前の発言を書き直せ�
   for (const id of [a, b, c]) await api.call('DELETE', `conversations/${id}`);
 });
 
+test('T58 未読をまとめて読む途中で会話を開いて戻ると、次の会話の見出しから続きを読める', async ({
+  kuro,
+  api,
+  phone,
+}) => {
+  await api.call('POST', 'read-all', { id: 2 ** 40 });
+  const ids = new Map<string, number>();
+  for (const name of [unique('#a'), unique('#b'), unique('#c')]) {
+    await kuro.join(name);
+    ids.set(name, await api.join(name));
+    await kuro.flood(
+      name,
+      Array.from({ length: 40 }, (_, i) => `${name} の ${i + 1}`),
+    );
+    await arrived(api, { id: ids.get(name) as number }, `${name} の 40`);
+  }
+  await phone.goto(`${site}#/unread`);
+  const names = phone.locator('.unread h2 .from');
+  await expect(names).toHaveCount(3);
+  const [first, second, third] = await names.allTextContents();
+  // 2 つ目の会話を読んでいる途中で、それを開く
+  await phone.locator('.unread section', { hasText: second }).evaluate((s) => s.scrollIntoView());
+  await phone.locator('.unread .m', { hasText: `${second} の 9` }).tap();
+  await expect(phone.locator('.title h1')).toHaveText(second as string);
+  await api.read(ids.get(second as string) as number);
+  await phone.goBack();
+  await expect(names).toHaveText([first as string, third as string]);
+  const top = await phone.locator('.unread').evaluate((e) => e.getBoundingClientRect().top);
+  const heading = phone.locator('.unread h2', { hasText: third });
+  await expect.poll(async () => Math.abs(((await heading.boundingBox())?.y ?? 0) - top)).toBeLessThan(2);
+  await expect(phone.locator('.unread .m p').getByText(`${third} の 1`, { exact: true })).toBeInViewport();
+  for (const id of ids.values()) await api.call('DELETE', `conversations/${id}`);
+});
+
 test('T59 「すべて既読にする」と、ほかの端末の未読も消える。まだ見ていない発言は残る', async ({
   kuro,
   room,

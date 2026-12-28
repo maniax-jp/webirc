@@ -27,10 +27,15 @@ test('T93 コンテナを作り直しても、ログインが続く', async ({ r
   await expect(again.locator('.row', { hasText: room.name })).toBeVisible();
 });
 
-test('T78 IRC が切れている間に送ると、送れないことがすぐわかり、文が残る', async ({ room, pc, api }) => {
+test('T78、T9 IRC が切れている間に送ると、すぐわかる。つながると、操作しなくても元のチャンネルに戻る', async ({
+  room,
+  pc,
+  api,
+}) => {
   await openRoom(pc, room);
   docker('stop -t 0', 'irc');
   try {
+    await expect(pc.locator('.m.sys', { hasText: 'IRC から切断されました' })).toBeVisible();
     await expect(pc.locator('.list .notice', { hasText: 'main に再接続しています' })).toBeVisible();
     await pc.keyboard.type('切れている間の発言');
     await pc.keyboard.press('Enter');
@@ -39,23 +44,7 @@ test('T78 IRC が切れている間に送ると、送れないことがすぐわ
   } finally {
     docker('start', 'irc');
   }
-  // つながったら、再送できる
-  await expect(pc.locator('.list .notice')).toHaveCount(0, { timeout: 25_000 });
-  await expect(pc.locator('.main > .notice')).toHaveCount(0); // 参加し直すのを待つ
-  await pc.getByRole('button', { name: '再送' }).click();
-  await expect(pc.locator('.pending')).toHaveCount(0);
-  const { messages } = await api.call<{ messages: { body: string }[] }>(
-    'GET',
-    `conversations/${room.id}/messages`,
-  );
-  expect(messages.filter((m) => m.body === '切れている間の発言')).toHaveLength(1);
-});
 
-test('T9 IRC サーバが起動し直すと、操作しなくても、元のチャンネルに戻る', async ({ room, pc, api }) => {
-  await openRoom(pc, room);
-  docker('restart -t 0', 'irc');
-  await expect(pc.locator('.m.sys', { hasText: 'IRC から切断されました' })).toBeVisible();
-  await expect(pc.locator('.list .notice', { hasText: 'main に再接続しています' })).toBeVisible();
   // 画面から参加したチャンネルも、キーの要るチャンネルも、もう 1 つのネットワークも戻る
   await expect(pc.locator('.list .notice')).toHaveCount(0, { timeout: 25_000 });
   const after = pc.locator('.m.sys:has-text("IRC から切断されました") ~ .m.sys');
@@ -65,9 +54,17 @@ test('T9 IRC サーバが起動し直すと、操作しなくても、元のチ�
   for (const name of ['#雑談', '#合言葉', '#予備', room.name]) {
     await expect(pc.locator('.row', { hasText: name })).toBeVisible();
   }
-  expect(
-    (await api.call<{ members: unknown[] }>('GET', `conversations/${room.id}/members`)).members,
-  ).toHaveLength(1);
+  const { members } = await api.call<{ members: unknown[] }>('GET', `conversations/${room.id}/members`);
+  expect(members).toHaveLength(1);
+
+  // 切れている間の発言は、残っていて、再送できる
+  await pc.getByRole('button', { name: '再送' }).click();
+  await expect(pc.locator('.pending')).toHaveCount(0);
+  const { messages } = await api.call<{ messages: { body: string }[] }>(
+    'GET',
+    `conversations/${room.id}/messages`,
+  );
+  expect(messages.filter((m) => m.body === '切れている間の発言')).toHaveLength(1);
 });
 
 test('T24 作り直した後も、画面から参加したチャンネルに入り、退出したチャンネルには入らない', async ({

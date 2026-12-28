@@ -1,10 +1,11 @@
 // すべての会話をまたぐ一覧: キーワード、未読のまとめ読み、トピック
-import { signal } from '@preact/signals';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import { call, live, reasonOf } from './api';
+import { effect, signal } from '@preact/signals';
+import { useEffect } from 'preact/hooks';
+import { call, live, loggedOut, reasonOf } from './api';
 import { Feed, FoundList, From } from './found';
 import { arrange, dayText, longTime } from './log';
 import { Row } from './logview';
+import { usePlace } from './place';
 import * as store from './store';
 import type { Message } from './types';
 import { Badge, Body, Cover, Head, Icon, useAction } from './ui';
@@ -14,7 +15,7 @@ const highlights = new Feed(() => 'keywords?');
 export function Keywords() {
   // 開いている間に届いたものと、切れていた間に届いたものも足す
   useEffect(() => {
-    highlights.reload(true);
+    if (live.value || !highlights.found.value) highlights.reload(true);
   }, [store.lastHighlight.value, live.value]);
   return (
     <>
@@ -46,7 +47,9 @@ interface Group {
 // 読んでいる間に位置がずれないように、開いたときの内容のままにして、後から届いた分は押したときに足す
 const groups = signal<Group[] | null>(null);
 const problem = signal('');
-let scrolled = 0;
+effect(() => {
+  if (loggedOut.value) groups.value = null;
+});
 
 async function loadUnread(): Promise<void> {
   try {
@@ -58,15 +61,7 @@ async function loadUnread(): Promise<void> {
 }
 
 export function Unread() {
-  const box = useRef<HTMLDivElement>(null);
   const { busy, note, run } = useAction();
-  useEffect(() => {
-    loadUnread();
-  }, [live.value]);
-  useLayoutEffect(() => {
-    if (box.current) box.current.scrollTop = scrolled;
-  }, [groups.value === null]);
-
   // 読み終えた分は消す。ほかの端末で読んだ分も消える
   const convs = store.conversations.value;
   const shown = (groups.value ?? []).flatMap((g) => {
@@ -77,21 +72,20 @@ export function Unread() {
   const newest = Math.max(0, ...(groups.value ?? []).map((g) => g.messages.at(-1)?.id ?? 0));
   const late =
     groups.value !== null && [...convs.values()].some((c) => c.unread && (c.last?.id ?? 0) > newest);
-  // 何も出ていなければ、位置がずれる心配はないので、すぐに読み込む
+  const box = usePlace(shown.map((g) => `${g.conv.id}:${g.messages.length}`).join());
   useEffect(() => {
-    if (late && !shown.length) loadUnread();
-  }, [late && !shown.length && newest]);
+    loadUnread();
+  }, []);
+  // 何も出ていなければ、位置がずれる心配はないので、すぐに読み込む。読み込めなかったときも、つながったら読む
+  const again = !shown.length && (late || problem.value !== '');
+  useEffect(() => {
+    if (again) loadUnread();
+  }, [again && newest, live.value]);
   const readAll = () => run(() => call('POST', 'read-all', { id: newest }));
   return (
     <>
       <Head title="未読をまとめて" sub="全チャンネル" />
-      <div
-        class="results unread"
-        ref={box}
-        onScroll={(e) => {
-          scrolled = e.currentTarget.scrollTop;
-        }}
-      >
+      <div class="results unread" ref={box}>
         {problem.value && <p class="notice">{problem.value}</p>}
         {shown.map(({ conv, messages, older }) => (
           <section key={conv.id}>
@@ -139,12 +133,13 @@ export function Unread() {
 
 export function Topics() {
   const list = store.sorted.value.filter((c) => c.topic);
+  const box = usePlace(list.map((c) => c.id).join());
   return (
     <>
       <Head title="トピック" sub="全チャンネル" />
-      <div class="results">
+      <div class="results" ref={box}>
         {list.map((c) => (
-          <div key={c.id} class="result">
+          <div key={c.id} class="result" data-id={c.id}>
             <time>{c.topicAt ? longTime(c.topicAt) : ''}</time>
             <From source={c} />
             <p>

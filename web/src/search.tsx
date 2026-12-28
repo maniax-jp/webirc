@@ -1,12 +1,13 @@
 // 検索の画面。PC では、会話の切り替えにも使う(Ctrl+K)
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { call, ignore } from './api';
+import { call, ignore, loggedOut } from './api';
 import { touch, wide } from './device';
 import { fold } from './format';
 import { Feed, FoundList, From } from './found';
 import { rows } from './list';
-import { back, go } from './router';
+import { returned } from './place';
+import { back } from './router';
 import * as store from './store';
 import type { Source } from './types';
 import { exact, Head } from './ui';
@@ -28,6 +29,14 @@ const query = signal(nothing);
 const others = signal<Source[]>([]); // 一覧に出ていない会話
 
 const feed = new Feed(() => `search?${toParams(query.value)}&`);
+
+function reset(): void {
+  query.value = nothing;
+  feed.clear();
+}
+effect(() => {
+  if (loggedOut.value) reset();
+});
 
 /** 日付の、その日の始まりの時刻を返す。days は、その何日後か */
 function dayStart(date: string, days = 0): string {
@@ -56,6 +65,8 @@ export function focusSearch(): void {
 }
 
 export function Search() {
+  // iPhone では、前の語を選んで打ち直すのが面倒なので、開くたびに空にする
+  useState(() => touch && !returned() && reset());
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef(0);
   const q = query.value;
@@ -96,24 +107,21 @@ export function Search() {
     : [];
   const found = feed.found.value?.messages ?? [];
   // 会話の名前に一致したものは、Enter ですぐに開ける。発言は、↓ で選んでから開く
-  const targets = [
-    ...(matched.length ? [] : ['']),
-    ...matched.map((c) => `#/c/${c.id}`),
-    ...found.map((m) => `#/c/${m.conv}/${m.id}`),
-  ];
-  const selected = found[at - (targets.length - found.length)]?.id;
+  const before = matched.length || 1;
+  const selected = found[at - before]?.id;
 
-  const keydown = (e: KeyboardEvent) => {
+  const keydown = (e: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
     if (e.isComposing || e.keyCode === 229) return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (step) {
       e.preventDefault();
-      setAt(Math.min(Math.max(at + step, 0), targets.length - 1));
+      setAt(Math.min(Math.max(at + step, 0), before + found.length - 1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (!touch && targets[at]) go(targets[at]);
+      const chosen = document.querySelector<HTMLElement>('.results a.selected, .results .selected .cover');
+      if (touch) e.currentTarget.blur(); // キーボードを閉じて、結果を見せる
+      if (chosen && !touch) chosen.click();
       else run();
-      if (touch) input.current?.blur(); // キーボードを閉じて、結果を見せる
     } else if (e.key === 'Escape' && !q.text) {
       back();
     }
@@ -130,6 +138,7 @@ export function Search() {
       else change({ [name]: e.currentTarget.value }, typingWait);
     },
     onCompositionEnd: () => change({}, typingWait),
+    onKeyDown: keydown,
     ...exact,
   });
   return (
@@ -141,7 +150,7 @@ export function Search() {
           </button>
         )}
       </Head>
-      <search class="search" onKeyDown={keydown}>
+      <search class="search">
         <input
           ref={input}
           type="search"
