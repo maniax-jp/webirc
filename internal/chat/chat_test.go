@@ -25,6 +25,7 @@ type world struct {
 	store   *store.Store
 	hub     *Hub
 	screen  *Subscription // 開いている画面
+	title   func(ctx context.Context, url string) (string, error)
 	stop    func()
 }
 
@@ -58,9 +59,13 @@ func (w *world) start() {
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	hub, err := New(Options{Config: w.cfg, Store: db, Version: "test", Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
-		return w.servers[address].Dial(ctx, network, address)
-	}})
+	hub, err := New(Options{
+		Config: w.cfg, Store: db, Version: "test",
+		Dial: func(ctx context.Context, network, address string) (net.Conn, error) {
+			return w.servers[address].Dial(ctx, network, address)
+		},
+		Title: func(ctx context.Context, url string) (string, error) { return w.title(ctx, url) },
+	})
 	if err != nil {
 		w.t.Fatal(err)
 	}

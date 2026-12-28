@@ -490,7 +490,11 @@ func (n *network) onMessage(m irc.Message, self bool, at time.Time) {
 	default:
 		c = n.open(m.Nick)
 	}
-	if c != nil {
-		n.hub.add(c, store.Message{Kind: kind, Nick: m.Nick, Body: body, Self: self}, at)
+	if c == nil {
+		return
+	}
+	n.hub.add(c, store.Message{Kind: kind, Nick: m.Nick, Body: body, Self: self}, at)
+	if kind != store.Notice {
+		n.hub.postTitles(c, body)
 	}
 }

@@ -3,6 +3,7 @@ package irc
 import (
 	"bytes"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/japanese"
@@ -214,6 +215,37 @@ func (c Charset) ReplaceUnsendable(text string) string {
 	for cluster := range clusters(text) {
 		if !canEncodeJIS(prepareJIS(cluster)) {
 			cluster = "〓"
+		}
+		b.WriteString(cluster)
+	}
+	return b.String()
+}
+
+// JIS にない文字のうち、ページのタイトルでよく使われるものの代わり。
+var similar = map[string]string{"–": "-", "‑": "-", "·": "・", "•": "・", "©": "(C)", "®": "(R)", "¥": "￥"}
+
+// Approximate は、送れない文字を、意味の近い文字に、なければ「〓」に置き換えた文を返す。
+// 確かめる人のいない、自動で投稿する文に使う。
+func (c Charset) Approximate(text string) string {
+	if c == UTF8 {
+		return text
+	}
+	var b strings.Builder
+	for cluster := range clusters(text) {
+		if !canEncodeJIS(prepareJIS(cluster)) {
+			near, ok := similar[cluster]
+			if !ok { // 「é」は「e」、「™」は「TM」にする
+				near = strings.Map(func(r rune) rune {
+					if unicode.Is(unicode.Mn, r) {
+						return -1
+					}
+					return r
+				}, norm.NFKD.String(cluster))
+			}
+			if near == "" || !canEncodeJIS(near) {
+				near = "〓"
+			}
+			cluster = near
 		}
 		b.WriteString(cluster)
 	}

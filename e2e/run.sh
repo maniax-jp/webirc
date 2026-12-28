@@ -18,11 +18,11 @@ if [ -z "${KEEP:-}" ] || [ -z "$(compose ps -q webirc)" ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 30 -subj /CN=web \
     -addext subjectAltName=DNS:web -keyout run/tls/key.pem -out run/tls/cert.pem 2>/dev/null
   hash="$(echo 'tameshi-no-kagi' | docker run --rm -i "$image" hash-password | grep -o 'argon2id:[^" ]*' | head -n 1)"
-  configure() { # フォルダ、公開パス、nick、新しいチャンネルに付けるモード
-    sed -e "s|@HASH@|$hash|; s|@PATH@|$2|; s|@NICK@|$3|; s|@MODE@|$4|" config.yaml > "run/$1/config/config.yaml"
+  configure() { # フォルダ、公開パス、nick、新しいチャンネルに付けるモード、タイトルの投稿を使うか
+    sed -e "s|@HASH@|$hash|; s|@PATH@|$2|; s|@NICK@|$3|; s|@MODE@|$4|; s|\"@TITLE@\"|$5|" config.yaml > "run/$1/config/config.yaml"
   }
-  configure one webirc Taro +sn
-  configure two webirc2 Jiro ''
+  configure one webirc Taro +sn false
+  configure two webirc2 Jiro '' true
   compose up -d --wait irc webirc webirc2 web
 fi
 

@@ -154,6 +154,16 @@ func TestUnsendable(t *testing.T) {
 	}
 }
 
+func TestApproximate(t *testing.T) {
+	in := "Café – 料金 ¥100 · ①髙10〜20 ♥👍🏽 ™"
+	if got, want := JIS.Approximate(in), "Cafe - 料金 ￥100 ・ ①髙10〜20 〓〓 TM"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := UTF8.Approximate(in); got != in {
+		t.Errorf("UTF-8 ではすべて送れる: %q", got)
+	}
+}
+
 // T15: 分けた行は上限に収まり、つなげると元に戻り、文字の途中で切れない。
 func TestSplit(t *testing.T) {
 	texts := []string{

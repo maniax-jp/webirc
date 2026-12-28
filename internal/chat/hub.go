@@ -27,6 +27,7 @@ type Options struct {
 	Version string
 	Logger  *slog.Logger
 	Dial    func(ctx context.Context, network, address string) (net.Conn, error) // 省くと普通につなぐ
+	Title   func(ctx context.Context, url string) (string, error)                // ページのタイトルを調べる。省くと投稿しない
 }
 
 // Hub は、すべての会話の状態を持つ。
@@ -35,12 +36,15 @@ type Hub struct {
 	log     *slog.Logger
 	version string
 	dial    func(ctx context.Context, network, address string) (net.Conn, error)
+	title   func(ctx context.Context, url string) (string, error)
 
 	onNotify func(Notification)
 
 	actions mailbox
-	closed  chan struct{} // Run が終わると閉じる
-	clients sync.WaitGroup
+	closed  chan struct{}  // Run が終わると閉じる
+	clients sync.WaitGroup // 接続と、裏で調べているもの
+	working context.Context
+	stop    context.CancelFunc // 裏で調べているものをやめる
 
 	// ここから下は、Run の処理の中だけで使う
 	cfg      *config.Config
@@ -49,6 +53,8 @@ type Hub struct {
 	subs     map[*Subscription]bool
 	settings Settings
 	sends    map[string]*send // 送っている途中の発言。画面が付けた識別子で引く
+	titles   int              // 調べている途中か、投稿を待っているタイトルの数
+	notices  int              // 自動処理で送った文の数。送るときの識別子に使う
 }
 
 // recentSpeech は、起動したときに、最近話した人を調べる発言の数。
@@ -63,10 +69,11 @@ func New(o Options) (*Hub, error) {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	h := &Hub{
-		store: o.Store, log: o.Logger, version: o.Version, dial: o.Dial,
+		store: o.Store, log: o.Logger, version: o.Version, dial: o.Dial, title: o.Title,
 		actions: mailbox{ready: make(chan struct{}, 1)}, closed: make(chan struct{}),
 		cfg: o.Config, convs: map[int64]*conversation{}, subs: map[*Subscription]bool{}, sends: map[string]*send{},
 	}
+	h.working, h.stop = context.WithCancel(context.Background())
 	if err := h.settings.load(h.store); err != nil {
 		return nil, err
 	}
@@ -106,6 +113,7 @@ func (h *Hub) Run(ctx context.Context) {
 		case <-ctx.Done():
 		}
 	}
+	h.stop()
 	for _, n := range h.networks {
 		n.client.Quit("終了します")
 	}
