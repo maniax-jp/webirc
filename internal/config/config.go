@@ -158,11 +158,7 @@ func Load(path string) (*Config, error) {
 // Parse は、設定ファイルの内容を読み取って検査する。getenv は環境変数を調べる関数。
 func Parse(src []byte, getenv func(string) (string, bool)) (*Config, error) {
 	c := defaults()
-	err := yaml.NewDecoder(bytes.NewReader(src), yaml.Strict()).Decode(&c)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, Errors{decodeProblem(err)}
-	}
-	file, err := parser.ParseBytes(src, 0)
+	file, err := decode(src, &c)
 	if err != nil {
 		return nil, Errors{decodeProblem(err)}
 	}
@@ -176,6 +172,21 @@ func Parse(src []byte, getenv func(string) (string, bool)) (*Config, error) {
 		return nil, v.problems
 	}
 	return &c, nil
+}
+
+// decode は、YAML を読む。使っているライブラリは、書き方によっては異常終了する(値の代わりに「!」で始まる語だけを
+// 書いたときなど)。動いたまま読み直すこともあるので、ふつうの間違いとして扱う。
+func decode(src []byte, c *Config) (file *ast.File, err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("書き方を見直してください")
+		}
+	}()
+	err = yaml.NewDecoder(bytes.NewReader(src), yaml.Strict()).Decode(c)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, err
+	}
+	return parser.ParseBytes(src, 0)
 }
 
 func isEmpty(file *ast.File) bool {

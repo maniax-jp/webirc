@@ -140,6 +140,7 @@ func TestMistakes(t *testing.T) {
 		"モードの形":            {base + "auto:\n  new_channel_mode: sn\n", 9, "new_channel_mode"},
 		"数字の場所に文字":         {base + "auto:\n  give_op_wait: [a, b]\n", 9, "書き方が正しくありません"},
 		"YAML の書き間違い":      {base + "log: [\n", 8, "書き方が正しくありません"},
+		"ライブラリが異常終了する書き方":  {base + "    channels: !a\n", 1, "YAML として読めません"},
 		"同じ項目が 2 回":        {base + "user:\n  nick: b\n", 8, "書き方が正しくありません"},
 		"接続先のポート番号":        {strings.Replace(base, "example.com:6667", "example.com:abc", 1), 7, "ホスト名:ポート番号"},
 		"接続先が空":            {strings.Replace(base, `["irc.example.com:6667"]`, "[]", 1), 7, "servers"},
