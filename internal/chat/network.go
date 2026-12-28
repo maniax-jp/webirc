@@ -179,8 +179,11 @@ func (n *network) find(name string) *conversation {
 	return nil
 }
 
-// open は、会話を探し、なければ作る。失敗すると nil を返す。
+// open は、会話を探し、なければ作る。名前がないか、失敗すると nil を返す。
 func (n *network) open(name string) *conversation {
+	if name == "" {
+		return nil
+	}
 	if c := n.find(name); c != nil {
 		return c
 	}
@@ -265,6 +268,9 @@ func (n *network) process(m irc.Message, at time.Time) {
 			n.hub.update(c)
 		}
 	case "INVITE":
+		if !n.features.isChannel(m.Param(1)) {
+			return
+		}
 		if c := n.open(m.Param(1)); c != nil {
 			if !c.Open {
 				c.Open = true
@@ -330,6 +336,9 @@ func (n *network) process(m irc.Message, at time.Time) {
 
 func (n *network) onJoin(m irc.Message, self bool, at time.Time) {
 	name := m.Param(0)
+	if !n.features.isChannel(name) {
+		return
+	}
 	c := n.find(name)
 	if self {
 		n.mask = m.User + "@" + m.Host
@@ -419,6 +428,9 @@ func (n *network) onQuit(m irc.Message, at time.Time) {
 
 func (n *network) onNick(m irc.Message, self bool, at time.Time) {
 	to := m.Param(0)
+	if to == "" {
+		return
+	}
 	if self {
 		n.nick = to
 		n.updated()

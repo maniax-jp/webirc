@@ -56,7 +56,7 @@ func splitPrefix(prefix string) (nick, user, host string) {
 
 // Param は、i 番目(0 から数える)のパラメータを返す。なければ空の文字列を返す。
 func (m Message) Param(i int) string {
-	if i < len(m.Params) {
+	if i >= 0 && i < len(m.Params) {
 		return m.Params[i]
 	}
 	return ""
