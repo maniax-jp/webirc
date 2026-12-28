@@ -1,9 +1,9 @@
 // 設定の画面
 import { useState } from 'preact/hooks';
-import { call, ignore, loggedOut, reasonOf } from './api';
+import { call, ignore, loggedOut } from './api';
 import * as push from './push';
 import * as store from './store';
-import { Head } from './ui';
+import { Head, useAction } from './ui';
 
 export function Settings() {
   return (
@@ -16,24 +16,6 @@ export function Settings() {
       </div>
     </>
   );
-}
-
-/** ボタンを押したときの処理を動かし、終わるまで押せなくする。結果や失敗の理由を返す */
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true);
-    setNote('');
-    try {
-      const result = await action();
-      if (typeof result === 'string') setNote(result);
-    } catch (e) {
-      setNote(reasonOf(e));
-    }
-    setBusy(false);
-  };
-  return { busy, note, run };
 }
 
 const explanations: Record<push.Status, string> = {

@@ -67,7 +67,7 @@ function save(): void {
   // 会話の発言と「どこまで受け取ったか」がずれないように、1 回でまとめて書く
   saved.put(store.snapshot(), 'state');
   for (const id of dirty) {
-    const log = store.logToSave(id);
+    const log = store.conversations.peek().has(id) && store.logToSave(id);
     if (log) saved.put(log, id);
     else saved.delete(id);
   }

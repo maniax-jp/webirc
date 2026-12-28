@@ -135,6 +135,43 @@ func (c *conversation) view() Conversation {
 	return v
 }
 
+// Find は、会話の状態を返す。一覧に出ていない会話も返す。
+func (h *Hub) Find(id int64) (*Conversation, error) {
+	var found *Conversation
+	if err := h.do(func() {
+		if c := h.convs[id]; c != nil {
+			v := c.view()
+			found = &v
+		}
+	}); err != nil {
+		return nil, err
+	}
+	if found == nil {
+		return nil, errNoConv
+	}
+	return found, nil
+}
+
+// Source は、発言がどの会話のものかを示す。
+type Source struct {
+	Network string `json:"network"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"`
+}
+
+// Sources は、発言のあった会話を返す。一覧に出ていないものも含む。
+func (h *Hub) Sources(list []store.Message) (map[int64]Source, error) {
+	sources := map[int64]Source{}
+	err := h.do(func() {
+		for _, m := range list {
+			if c := h.convs[m.Conv]; c != nil {
+				sources[m.Conv] = Source{Network: c.Network, Name: c.Name, Kind: kindNames[c.Kind]}
+			}
+		}
+	})
+	return sources, err
+}
+
 // 通知の範囲。
 const (
 	NotifyAll     = "all"

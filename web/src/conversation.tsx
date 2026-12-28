@@ -3,14 +3,16 @@ import { effect, useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
-import { remember } from './device';
+import { remember, wide } from './device';
+import { plain } from './format';
 import { LogView } from './logview';
+import { NotifyLevel } from './members';
 import { cancel, pending } from './outbox';
 import { watching } from './presence';
 import { go } from './router';
 import * as store from './store';
 import type { Conversation } from './types';
-import { BackButton, Icon } from './ui';
+import { BackButton, Head, Icon, useAction } from './ui';
 
 const reach = 1000; // 未読がこれより多いときは、線の位置まではさかのぼらない
 
@@ -30,7 +32,9 @@ async function loadUntil(id: number, line: number | null): Promise<void> {
 
 export function ConversationPage({ id, message }: { id: number; message?: number }) {
   const conv = store.conversations.value.get(id);
-  if (!conv) return <Missing />;
+  // つないだ直後は、まだ会話の一覧が届いていないことがある
+  if (!conv)
+    return live.value ? <Hidden key={id} id={id} message={message} /> : <Empty text="読み込んでいます…" />;
   return (
     <>
       <Header conv={conv} />
@@ -41,20 +45,38 @@ export function ConversationPage({ id, message }: { id: number; message?: number
   );
 }
 
-function Missing() {
-  // つないだ直後は、まだ会話の一覧が届いていないことがある
+function Empty({ text }: { text: string }) {
   return (
     <>
-      <header class="head">
-        <BackButton />
-      </header>
-      <p class="empty">{live.value ? 'この会話は一覧にありません' : '読み込んでいます…'}</p>
+      <Head title="" />
+      <p class="empty">{text}</p>
+    </>
+  );
+}
+
+/** 一覧に出していない会話: 退出したチャンネル、閉じた 1 対 1、サーバからのお知らせ。過去の発言を読むだけにする */
+function Hidden({ id, message }: { id: number; message?: number }) {
+  const [conv, setConv] = useState<Conversation | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    call<Conversation>('GET', `conversations/${id}`).then(
+      (c) => setConv({ ...c, unread: 0 }),
+      (e) => setProblem(reasonOf(e)),
+    );
+  }, []);
+  if (!conv) return <Empty text={problem || '読み込んでいます…'} />;
+  return (
+    <>
+      <Head title={conv.kind === 'server' ? 'サーバからのお知らせ' : conv.name} sub={conv.network} />
+      <Messages key={message} conv={conv} target={message} />
+      {conv.kind !== 'server' && <NotJoined conv={conv} />}
     </>
   );
 }
 
 function Header({ conv }: { conv: Conversation }) {
   const count = conv.kind === 'channel' ? `${conv.network} ・ ${conv.members}人` : conv.network;
+  const info = `#/c/${conv.id}/info`;
   return (
     <header class="head">
       <BackButton except={conv.unread} />
@@ -62,13 +84,28 @@ function Header({ conv }: { conv: Conversation }) {
         <h1>{conv.name}</h1>
         <span class="sub num">{count}</span>
       </div>
-      <div class="topic" title={conv.topic}>
-        {conv.topic}
-      </div>
-      <a class="icon" href={`#/c/${conv.id}/info`} aria-label="参加者とチャンネルの設定">
+      <a class="topic" href={info} title={conv.topic} tabIndex={-1}>
+        {conv.topic && plain(conv.topic)}
+      </a>
+      {wide.value && <Bell key={conv.id} conv={conv} />}
+      <a class="icon" href={info} aria-label="参加者とチャンネルの設定">
         <Icon name="people" />
       </a>
     </header>
+  );
+}
+
+/** 広い画面では、通知の範囲を見出しから変えられる */
+function Bell({ conv }: { conv: Conversation }) {
+  return (
+    <>
+      <button type="button" class={`icon bell ${conv.notify}`} popovertarget="bell" aria-label="通知の範囲">
+        <Icon name={conv.notify === 'none' ? 'mute' : 'bell'} size={18} />
+      </button>
+      <div popover="auto" id="bell" class="menu">
+        <NotifyLevel conv={conv} name="bell" />
+      </div>
+    </>
   );
 }
 
@@ -208,25 +245,29 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
   );
 }
 
-/** 参加していないチャンネルで、入り直せるようにする */
+/** 参加していないチャンネルや、閉じた 1 対 1 の会話に、戻れるようにする */
 function NotJoined({ conv }: { conv: Conversation }) {
-  const [state, setState] = useState<{ busy: boolean; problem: string }>({ busy: false, problem: '' });
-  const online = store.networkOf(conv)?.state === 'connected';
-  const join = async () => {
-    setState({ busy: true, problem: '' });
-    try {
-      await call('POST', 'join', { network: conv.network, name: conv.name });
-      setState({ busy: false, problem: '' });
-    } catch (e) {
-      setState({ busy: false, problem: reasonOf(e) });
-    }
-  };
-  if (!online) return <p class="notice">{conv.network} につながっていません</p>;
+  const { busy, note, run } = useAction();
+  const network = store.networkOf(conv);
+  if (!network) return <p class="notice">{conv.network} は、いまの設定にありません</p>;
+  if (network.state !== 'connected') return <p class="notice">{conv.network} につながっていません</p>;
+  const channel = conv.kind === 'channel';
+  const target = channel ? { name: conv.name } : { nick: conv.name };
   return (
     <div class="notice ask">
-      <span>{state.problem || conv.problem || 'このチャンネルに参加していません'}</span>
-      <button type="button" disabled={state.busy} onClick={join}>
-        参加
+      <span>
+        {note || conv.problem || (channel ? 'このチャンネルに参加していません' : 'この会話は閉じています')}
+      </span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            await call('POST', 'join', { network: conv.network, ...target });
+          })
+        }
+      >
+        {channel ? '参加' : '開く'}
       </button>
     </div>
   );

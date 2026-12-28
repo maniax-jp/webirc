@@ -1,6 +1,6 @@
 // 参加者の一覧と、会話の詳細
 import { useEffect, useState } from 'preact/hooks';
-import { call, ignore, reasonOf } from './api';
+import { call, reasonOf } from './api';
 import { nickColor } from './format';
 import { longTime } from './log';
 import { go } from './router';
@@ -53,13 +53,37 @@ const levels: [Notify, string][] = [
   ['none', 'なし'],
 ];
 
+/** 何を通知するかの選択 */
+export function NotifyLevel({ conv, name }: { conv: Conversation; name: string }) {
+  const [problem, setProblem] = useState('');
+  const change = (notify: Notify) =>
+    call('PATCH', `conversations/${conv.id}`, { notify }).then(
+      () => setProblem(''),
+      (e) => setProblem(reasonOf(e)),
+    );
+  return (
+    <>
+      <h2>通知</h2>
+      <fieldset class="choice">
+        {levels.map(([value, text]) => (
+          <label key={value}>
+            <input type="radio" name={name} checked={conv.notify === value} onChange={() => change(value)} />
+            {text}
+          </label>
+        ))}
+      </fieldset>
+      {problem && <p class="note">{problem}</p>}
+    </>
+  );
+}
+
 export function Info({ id }: { id: number }) {
   const conv = store.conversations.value.get(id);
   const [problem, setProblem] = useState('');
   if (!conv) return <Head title="" />;
   const channel = conv.kind === 'channel';
-  const change = (body: { notify?: Notify; topic?: string }) =>
-    call('PATCH', `conversations/${id}`, body).then(
+  const setTopic = (topic: string) =>
+    call('PATCH', `conversations/${id}`, { topic }).then(
       () => setProblem(''),
       (e) => {
         setProblem(reasonOf(e));
@@ -79,22 +103,9 @@ export function Info({ id }: { id: number }) {
       <Head title={conv.name} sub={conv.network} />
       <div class="page">
         {problem && <p class="notice">{problem}</p>}
-        {channel && <Topic key={conv.topic} conv={conv} save={(topic) => change({ topic })} />}
+        {channel && <Topic key={conv.topic} conv={conv} save={setTopic} />}
         <section>
-          <h2>通知</h2>
-          <fieldset class="choice">
-            {levels.map(([value, text]) => (
-              <label key={value}>
-                <input
-                  type="radio"
-                  name="notify"
-                  checked={conv.notify === value}
-                  onChange={() => change({ notify: value }).catch(ignore)}
-                />
-                {text}
-              </label>
-            ))}
-          </fieldset>
+          <NotifyLevel conv={conv} name="notify" />
         </section>
         {channel && (
           <div class="people">

@@ -145,7 +145,7 @@ export function applyRemoved(id: number): void {
   const next = new Map(conversations.value);
   next.delete(id);
   conversations.value = next;
-  changed(0);
+  changed(id);
 }
 
 export function applyNetwork(n: Network): void {

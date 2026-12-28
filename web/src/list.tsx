@@ -2,7 +2,7 @@
 import { computed, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { call, ignore, live } from './api';
-import { plain } from './format';
+import { nickColor, plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
 import { networks, settings, sorted, totals } from './store';
@@ -93,7 +93,7 @@ export function List() {
       </div>
       <footer class="foot broad">
         <span class="t">
-          <b>{networks.value[0]?.nick}</b>
+          <b class={`n${nickColor(networks.value[0]?.nick ?? '')}`}>{networks.value[0]?.nick}</b>
           <small>{networks.value.filter((n) => n.state === 'connected').length} ネットワークに接続中</small>
         </span>
         <a class="icon" href="#/settings" aria-label="設定" aria-current={at('settings')}>

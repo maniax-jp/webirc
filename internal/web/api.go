@@ -2,7 +2,6 @@ package web
 
 import (
 	"net/http"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -136,11 +135,31 @@ func (s *Server) read(w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	return ok(w, struct{}{})
 }
 
-func (s *Server) readAll(w http.ResponseWriter, _ *http.Request, _ *store.Session) error {
-	if err := s.hub.MarkAllRead(); err != nil {
+// readAll は、すべての会話を、指定した番号まで読んだことにする。画面に出ていなかった発言は、未読のまま残る。
+func (s *Server) readAll(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
+	var body struct {
+		ID int64 `json:"id"`
+	}
+	if err := readBody(w, r, &body); err != nil {
+		return err
+	}
+	if err := s.hub.MarkAllRead(body.ID); err != nil {
 		return err
 	}
 	return ok(w, struct{}{})
+}
+
+// conversation は、会話の状態を返す。一覧に出ていない会話の、過去の発言を開くときに使う。
+func (s *Server) conversation(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
+	conv, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	c, err := s.hub.Find(conv)
+	if err != nil {
+		return err
+	}
+	return ok(w, c)
 }
 
 func (s *Server) members(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
@@ -219,35 +238,17 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request, _ *store.Session) 
 
 // Found は、いくつかの会話から集めた発言。
 type Found struct {
-	Messages []store.Message      `json:"messages"` // 新しい順
-	More     bool                 `json:"more"`
-	Convs    map[int64]ConvSource `json:"convs"` // 発言のある会話。一覧に出ていないものも含む
-}
-
-// ConvSource は、発言がどの会話のものかを示す。
-type ConvSource struct {
-	Network string `json:"network"`
-	Name    string `json:"name"`
-	Listed  bool   `json:"listed"` // 一覧に出ているか
+	Messages []store.Message       `json:"messages"` // 新しい順
+	More     bool                  `json:"more"`
+	Convs    map[int64]chat.Source `json:"convs"` // 発言のある会話。一覧に出ていないものも含む
 }
 
 // found は、limit より 1 件多く読んだ発言から、画面に返す形を作る。
 func (s *Server) found(list []store.Message, limit int) (*Found, error) {
-	f := &Found{Messages: list, Convs: map[int64]ConvSource{}}
-	if f.More = len(list) > limit; f.More {
-		f.Messages = list[:limit]
-	}
-	conversations, err := s.store.Conversations()
-	if err != nil {
-		return nil, err
-	}
-	for _, m := range f.Messages {
-		if i := slices.IndexFunc(conversations, func(c store.Conversation) bool { return c.ID == m.Conv }); i >= 0 {
-			c := conversations[i]
-			f.Convs[m.Conv] = ConvSource{Network: c.Network, Name: c.Name, Listed: c.Open}
-		}
-	}
-	return f, nil
+	f := &Found{Messages: list[:min(len(list), limit)], More: len(list) > limit}
+	var err error
+	f.Convs, err = s.hub.Sources(f.Messages)
+	return f, err
 }
 
 func (s *Server) keywords(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
@@ -318,6 +319,7 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request, _ *store.Session
 type Unread struct {
 	Conv     int64           `json:"conv"`
 	Messages []store.Message `json:"messages"` // 古い順。多いときは新しいほうだけ
+	Older    bool            `json:"older"`    // この前にも、読んでいない発言があるか
 }
 
 // unread は、未読のある会話ごとに、読んでいない発言を返す。
@@ -331,12 +333,15 @@ func (s *Server) unread(w http.ResponseWriter, r *http.Request, _ *store.Session
 		if c.Unread == 0 {
 			continue
 		}
-		messages, err := s.store.Before(r.Context(), c.ID, store.Latest, pageSize)
+		messages, err := s.store.SpeechAfter(r.Context(), c.ID, c.ReadID, pageSize+1)
 		if err != nil {
 			return err
 		}
-		messages = slices.DeleteFunc(messages, func(m store.Message) bool { return m.ID <= c.ReadID })
-		list = append(list, Unread{Conv: c.ID, Messages: messages})
+		older := len(messages) > pageSize
+		if older {
+			messages = messages[1:]
+		}
+		list = append(list, Unread{Conv: c.ID, Messages: messages, Older: older})
 	}
 	return ok(w, map[string]any{"unread": list})
 }

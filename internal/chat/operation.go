@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/maniax-jp/webirc/internal/irc"
-	"github.com/maniax-jp/webirc/internal/store"
 )
 
 // Problem は、操作を受け付けられない理由。そのまま利用者に見せる。
@@ -331,12 +330,12 @@ type ReadEvent struct {
 	Highlight int   `json:"highlight"`
 }
 
-// MarkAllRead は、すべての会話を読んだことにする。
-func (h *Hub) MarkAllRead() error {
+// MarkAllRead は、すべての会話を message まで読んだことにする。
+func (h *Hub) MarkAllRead(message int64) error {
 	return h.do(func() {
 		for _, c := range h.convs {
 			if c.unread > 0 {
-				h.markRead(c, store.Latest)
+				h.markRead(c, message)
 			}
 		}
 	})

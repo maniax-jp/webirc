@@ -1,5 +1,8 @@
 // いくつかの画面で使う小さな部品
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { reasonOf } from './api';
+import { wide } from './device';
 import { parseBody, type Style } from './format';
 import { back } from './router';
 import { totals } from './store';
@@ -29,6 +32,8 @@ const shapes = {
   send: <path d="M12 19V5.5M6 11l6-6 6 6" />,
   down: <path d="M12 5v13.5M6 13l6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
+  bell: <path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15zM10 21h4" />,
+  mute: <path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15zM10 21h4M4 4l16 16" />,
 };
 
 export function Icon({ name, size = 23 }: { name: keyof typeof shapes; size?: number }) {
@@ -63,6 +68,11 @@ export function Head({
         {sub && <span class="sub">{sub}</span>}
       </div>
       {children}
+      {wide.value && (
+        <button type="button" class="icon close" aria-label="閉じる" onClick={back}>
+          <Icon name="close" size={18} />
+        </button>
+      )}
     </header>
   );
 }
@@ -75,6 +85,24 @@ export function BackButton({ except = 0 }: { except?: number }) {
       <Badge count={unread - except} hit={highlight > 0} />
     </button>
   );
+}
+
+/** ボタンを押したときの処理を動かし、終わるまで押せなくする。結果や失敗の理由を返す */
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setNote('');
+    try {
+      const result = await action();
+      if (typeof result === 'string') setNote(result);
+    } catch (e) {
+      setNote(reasonOf(e));
+    }
+    setBusy(false);
+  };
+  return { busy, note, run };
 }
 
 const classes: [keyof Style, string][] = [

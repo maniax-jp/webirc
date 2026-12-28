@@ -181,6 +181,14 @@ func (s *Store) Unread(conv int64, kind ConvKind, readID int64) (unread, highlig
 	return unread, highlight, err
 }
 
+// SpeechAfter は、会話の人の発言のうち、id より後のものを古い順に返す。多ければ、新しいほうの limit 件だけにする。
+func (s *Store) SpeechAfter(ctx context.Context, conv, id int64, limit int) ([]Message, error) {
+	list, err := readMessages(s.r.QueryContext(ctx, "SELECT "+messageColumns+" FROM messages WHERE conv = ? AND id > ? AND kind IN "+
+		speechKinds+" ORDER BY id DESC LIMIT ?", conv, id, limit))
+	slices.Reverse(list)
+	return list, err
+}
+
 // Highlights は、キーワードに一致した発言を、id より前から新しい順に limit 件まで返す。
 func (s *Store) Highlights(ctx context.Context, id int64, limit int) ([]Message, error) {
 	return readMessages(s.r.QueryContext(ctx,

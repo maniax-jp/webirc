@@ -83,6 +83,7 @@ func (s *Server) routes() []route {
 		{"GET api/events", s.events, false},
 		{"POST api/presence", s.presence, false},
 
+		{"GET api/conversations/{id}", s.conversation, false},
 		{"GET api/conversations/{id}/messages", s.messages, false},
 		{"POST api/conversations/{id}/send", s.send, false},
 		{"POST api/conversations/{id}/read", s.read, false},

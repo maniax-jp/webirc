@@ -79,7 +79,7 @@ func TestPushRules(t *testing.T) {
 			if status := d.call("PATCH", fmt.Sprintf("api/conversations/%d", ids[name]), map[string]string{"notify": notify}, nil); status != 200 {
 				t.Fatal(name, status)
 			}
-			d.call("POST", "api/read-all", nil, nil)
+			d.call("POST", "api/read-all", map[string]int64{"id": 1000}, nil)
 		}
 		level("#a", "all")
 		level("kuro", "keyword")

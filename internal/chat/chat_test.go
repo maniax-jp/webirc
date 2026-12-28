@@ -412,7 +412,7 @@ func TestUnread(t *testing.T) {
 		if a, b := w.conv("main", "#a"), w.conv("main", "#b"); a.Unread != 1 || b.Unread != 1 || a.Last.Body != "六" {
 			t.Errorf("再起動した後の未読: %+v %+v", a, b)
 		}
-		w.hub.MarkAllRead()
+		w.hub.MarkAllRead(store.Latest)
 		if a, b := w.conv("main", "#a"), w.conv("main", "#b"); a.Unread != 0 || b.Unread != 0 {
 			t.Errorf("すべて既読にした後の未読: %d, %d", a.Unread, b.Unread)
 		}

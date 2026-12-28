@@ -2,6 +2,7 @@
 import { loggedOut } from './api';
 import { ConversationPage } from './conversation';
 import { wide, wider } from './device';
+import { Join } from './join';
 import { List } from './list';
 import { Login } from './login';
 import { Info, Members } from './members';
@@ -55,6 +56,8 @@ function Page({ route: r }: { route: Route }) {
       return <ConversationPage id={r.id} message={r.message} />;
     case 'info':
       return <Info id={r.id} />;
+    case 'join':
+      return <Join />;
     case 'settings':
       return <Settings />;
     default:

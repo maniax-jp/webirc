@@ -820,7 +820,7 @@ func TestReading(t *testing.T) {
 			var ids []int64
 			for _, m := range found.Messages {
 				ids = append(ids, m.ID)
-				if source := found.Convs[m.Conv]; source.Network != "main" || !source.Listed {
+				if source := found.Convs[m.Conv]; source.Network != "main" || source.Kind != "channel" {
 					t.Errorf("%s: 会話の情報がない: %+v", path, found.Convs)
 				}
 			}
@@ -828,14 +828,35 @@ func TestReading(t *testing.T) {
 				t.Errorf("%s: got %v, %v", path, ids, found.More)
 			}
 		}
-		var unread struct{ Unread []Unread }
-		d.call("GET", "api/unread", nil, &unread)
-		if len(unread.Unread) != 2 || len(unread.Unread[0].Messages)+len(unread.Unread[1].Messages) != 24 {
-			t.Errorf("未読のまとめ: %+v", unread)
+		// 未読のまとめには、人の発言だけを、会話ごとに古い順で入れる
+		unread := func() string {
+			t.Helper()
+			var got struct{ Unread []Unread }
+			d.call("GET", "api/unread", nil, &got)
+			var list []string
+			for _, u := range got.Unread {
+				n := len(u.Messages)
+				list = append(list, fmt.Sprintf("%d: %d〜%d(%d 件)%v", u.Conv, u.Messages[0].ID, u.Messages[n-1].ID, n, u.Older))
+			}
+			return strings.Join(list, " / ")
 		}
-		d.call("POST", "api/read-all", nil, nil)
-		if d.call("GET", "api/unread", nil, &unread); len(unread.Unread) != 0 {
-			t.Errorf("すべて既読にした後: %+v", unread)
+		if got, want := unread(), fmt.Sprintf("%d: 3〜22(20 件)false / %d: 23〜24(2 件)false", a, b); got != want {
+			t.Errorf("未読のまとめ: %s", got)
+		}
+		d.call("POST", "api/read-all", map[string]int64{"id": 23}, nil)
+		if got, want := unread(), fmt.Sprintf("%d: 24〜24(1 件)false", b); got != want {
+			t.Errorf("途中まで既読にした後: %s", got)
+		}
+		for range 101 {
+			c.Send(":kuro!~k@h PRIVMSG #a :たくさん", ":rin!~r@h JOIN #a", ":rin!~r@h PART #a")
+		}
+		synctest.Wait()
+		if got, want := unread(), fmt.Sprintf("%d: 28〜325(100 件)true / %d: 24〜24(1 件)false", a, b); got != want {
+			t.Errorf("多すぎる未読: %s", got)
+		}
+		d.call("POST", "api/read-all", map[string]int64{"id": 1000}, nil)
+		if got := unread(); got != "" {
+			t.Errorf("すべて既読にした後: %s", got)
 		}
 		for _, path := range []string{"api/search?conv=x", "api/search?from=x", "api/keywords?limit=x", fmt.Sprintf("api/conversations/%d/messages?around=x", a)} {
 			if status := d.call("GET", path, nil, nil); status != 400 {
@@ -887,6 +908,14 @@ func TestConversationAPI(t *testing.T) {
 		}
 		d.call("DELETE", path, nil, nil)
 		c.Expect("PART #b")
+		// 一覧から消した会話も、番号がわかれば状態を読める
+		var hidden chat.Conversation
+		if status := d.call("GET", path, nil, &hidden); status != 200 || hidden.Name != "#b" || hidden.Kind != "channel" || hidden.Network != "main" {
+			t.Errorf("一覧にない会話: %d %+v", status, hidden)
+		}
+		if got := d.problem("GET", "api/conversations/999", nil); got != "400 会話が見つかりません" {
+			t.Errorf("ない会話: %s", got)
+		}
 		if got := d.problem("POST", "api/join", map[string]string{"network": "none", "name": "#b"}); got != "400 ネットワークが見つかりません: none" {
 			t.Errorf("ないネットワーク: %s", got)
 		}
