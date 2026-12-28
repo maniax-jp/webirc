@@ -101,3 +101,16 @@ func Line(command string, params ...string) string {
 	}
 	return b.String()
 }
+
+// ParseISupport は、サーバが対応している機能の知らせ(005)を読む。値のない項目は空の文字列になる。
+func ParseISupport(m Message) map[string]string {
+	features := map[string]string{}
+	for i, p := range m.Params {
+		if i == 0 || i == len(m.Params)-1 && strings.Contains(p, " ") { // 先頭は自分の nick、最後は説明の文
+			continue
+		}
+		name, value, _ := strings.Cut(p, "=")
+		features[strings.ToUpper(name)] = value
+	}
+	return features
+}
