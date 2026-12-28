@@ -5,8 +5,9 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests',
   outputDir: 'results/artifacts',
-  timeout: 30_000,
-  expect: { timeout: 5_000 },
+  // GitHub の機械は、手元の 5 倍ほど遅い。速さを確かめるテストは、それぞれの中で時間を決めている
+  timeout: process.env.CI ? 90_000 : 30_000,
+  expect: { timeout: process.env.CI ? 20_000 : 5_000 },
   forbidOnly: !!process.env.CI,
   reporter: [['list']],
   projects: [

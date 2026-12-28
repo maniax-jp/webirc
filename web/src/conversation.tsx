@@ -15,6 +15,7 @@ import { BackButton, Icon } from './ui';
 const reach = 1000; // 未読がこれより多いときは、線の位置まではさかのぼらない
 
 const patience = 2_000; // 読み込みに時間がかかるときは、読み込んである分だけで画面を出す
+const again = 1_000; // 読めなかったときに、読み直すまでの時間
 
 /** 「ここから未読」の線を引けるところまで、発言を読み込む */
 async function loadUntil(id: number, line: number | null): Promise<void> {
@@ -103,33 +104,42 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
   const jump = useSignal(0);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState('');
+  const failed = useSignal(false);
 
+  const load = async () => {
+    if (target === undefined) return loadUntil(id, line.value);
+    if (!store.logOf(id).value) await store.loadLatest(id);
+    if (!(await untilComplete(id))) return;
+    around.value = await store.loadAround(id, target);
+    jump.value++; // 待ちきれずに、先に画面を出していたとき
+  };
+  const open = () => {
+    failed.value = false;
+    if (!store.logOf(id).peek()) setReady(false);
+    const timer = setTimeout(() => setReady(true), patience);
+    load()
+      .then(
+        () => setProblem(''),
+        (e) => {
+          setProblem(reasonOf(e));
+          failed.value = true;
+        },
+      )
+      .finally(() => {
+        clearTimeout(timer);
+        setReady(true);
+      });
+  };
   useEffect(() => {
     remember('last', id);
-    const timer = setTimeout(() => setReady(true), patience);
-    const open = async () => {
-      if (target === undefined) return loadUntil(id, line.value);
-      if (!store.logOf(id).value) await store.loadLatest(id);
-      if (!(await untilComplete(id))) return;
-      around.value = await store.loadAround(id, target);
-      jump.value++; // 待ちきれずに、先に画面を出していたとき
-    };
-    open()
-      .catch((e) => setProblem(reasonOf(e)))
-      .finally(() => setReady(true));
-    return () => {
-      clearTimeout(timer);
-      store.trim(id);
-    };
+    open();
+    return () => store.trim(id);
   }, [id]);
-
-  // つながっていなくて読めなかったときは、つながってから読む
+  // 読めなかったときは、つながるのを待って読み直す
   useSignalEffect(() => {
-    if (live.value && !store.logOf(id).peek())
-      store.loadLatest(id).then(
-        () => setProblem(''),
-        () => {},
-      );
+    if (!failed.value || !live.value) return;
+    const timer = setTimeout(open, again);
+    return () => clearTimeout(timer);
   });
 
   const seen = useRef(live.peek());

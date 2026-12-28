@@ -176,13 +176,23 @@ const page = 100;
 const loading = new Set<number>();
 const arriving = new Map<number, Message[]>(); // 最新の発言を読み込んでいる間に、届いた発言
 
-/** 会話の最新の発言を読み込む。重ねて呼ぶと、最後に始めたものだけを使う */
-export async function loadLatest(id: number): Promise<void> {
+const newest = new Map<number, Promise<void>>(); // 会話ごとの、最後に始めた読み込み
+
+/** 会話の最新の発言を読み込む。重ねて呼ぶと、最後に始めたものだけを使い、どれもその結果を待つ */
+export function loadLatest(id: number): Promise<void> {
+  const loading = load(id);
+  newest.set(id, loading);
+  return loading;
+}
+
+async function load(id: number): Promise<void> {
   const fresh: Message[] = [];
   arriving.set(id, fresh);
   try {
-    const got = await call<Page>('GET', `conversations/${id}/messages?limit=${page}`);
-    if (arriving.get(id) !== fresh) return;
+    const got = await call<Page>('GET', `conversations/${id}/messages?limit=${page}`).catch((e) => {
+      if (arriving.get(id) === fresh) throw e;
+    });
+    if (!got || arriving.get(id) !== fresh) return newest.get(id); // 後から始めたものに任せる
     // サーバが返事を作った後に届いた発言は、返事に入っていない
     const last = got.messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
     const messages = [...got.messages, ...fresh.filter((m) => m.id > last)];

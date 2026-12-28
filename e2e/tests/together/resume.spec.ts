@@ -236,3 +236,35 @@ test('T77 送った直後にアプリを閉じても、次に開いたときに�
   await expect(phone.locator('.compose .field')).toHaveValue('届いていない');
   await expect(phone.locator('.pending')).toHaveCount(0);
 });
+
+for (const good of [0, 1]) {
+  const which = good ? '先に始めた' : '後から始めた';
+  test(`T75 読み込みが重なり、${which}ほうが失敗しても、読み込み中のまま止まらない`, async ({
+    kuro,
+    room,
+    api,
+    open,
+  }) => {
+    kuro.say(room.name, ...Array.from({ length: 150 }, (_, i) => `既読 ${i + 1}`));
+    await arrived(api, room, '既読 150');
+    await api.read(room.id);
+    kuro.say(room.name, ...Array.from({ length: 120 }, (_, i) => `未読 ${i + 1}`));
+    await arrived(api, room, '未読 120');
+    const phone = await open('phone', { serviceWorkers: 'block' });
+    let count = 0;
+    await phone.route(/messages\?limit=100$/, async (route) => {
+      if (!route.request().url().includes(`conversations/${room.id}/`)) return route.fallback();
+      const n = count++;
+      if (n > 1) return route.fallback();
+      if (n !== good) return route.abort();
+      const response = await route.fetch();
+      await phone.waitForTimeout(500); // もう 1 つが失敗した後に、成功する
+      return route.fulfill({ response });
+    });
+    await openRoom(phone, room);
+    expect(count).toBeGreaterThan(1);
+    // 線も、正しい位置に引く
+    await expect(phone.locator('.newline + .m p')).toHaveText('未読 1');
+    await expect(said(phone, '未読 1')).toBeInViewport();
+  });
+}
