@@ -132,13 +132,60 @@ func (f *Fetcher) page(ctx context.Context, link string) (string, error) {
 	}
 }
 
-var (
-	ignored  = regexp.MustCompile(`(?is)<!--.*?-->|<script\b.*?</script\s*>|<style\b.*?</style\s*>|<svg\b.*?</svg\s*>`)
-	titleTag = regexp.MustCompile(`(?is)<title(?:\s[^<>]*)?>(.*?)</title\s*>`)
-)
+var titleTag = regexp.MustCompile(`(?is)<title(?:\s[^<>]*)?>(.*?)</title\s*>`)
+
+// strip は、コメントと、script、style、svg を除く。中に <title> があっても、ページのタイトルではない。
+// わざと作られたページでも時間がかからないように、前から 1 回だけ調べる。
+func strip(page string) string {
+	lower := []byte(page) // 文字の位置が変わらないように、半角の英字だけを小文字にする
+	for i, c := range lower {
+		if 'A' <= c && c <= 'Z' {
+			lower[i] = c + 'a' - 'A'
+		}
+	}
+	missing := map[string]bool{} // この先にはもうないもの。何度も探さないように、覚えておく
+	after := func(mark string, from int) int {
+		if from < 0 || missing[mark] {
+			return -1
+		}
+		i := bytes.Index(lower[from:], []byte(mark))
+		if i < 0 {
+			missing[mark] = true
+			return -1
+		}
+		return from + i + len(mark)
+	}
+	var b strings.Builder
+	kept := 0 // ここまでは、残すか除くかが決まった
+	for at := after("<", 0); at >= 0; at = after("<", at) {
+		end := -1
+		switch rest := lower[at:]; {
+		case bytes.HasPrefix(rest, []byte("!--")):
+			end = after("-->", at+3)
+		case isTag(rest, "script"):
+			end = after(">", after("</script", at))
+		case isTag(rest, "style"):
+			end = after(">", after("</style", at))
+		case isTag(rest, "svg"):
+			end = after(">", after("</svg", at))
+		}
+		if end >= 0 {
+			b.WriteString(page[kept : at-1])
+			kept, at = end, end
+		}
+	}
+	b.WriteString(page[kept:])
+	return b.String()
+}
+
+// isTag は、「<」の後が、その名前のタグかを調べる。
+func isTag(rest []byte, name string) bool {
+	rest, ok := bytes.CutPrefix(rest, []byte(name))
+	return ok && (len(rest) == 0 || bytes.IndexByte([]byte(" \t\r\n\f/>"), rest[0]) >= 0)
+}
 
 func find(page string) string {
-	m := titleTag.FindStringSubmatch(ignored.ReplaceAllString(page, ""))
+	m := titleTag.FindStringSubmatch(strip(page))
 	if m == nil {
 		return ""
 	}
@@ -196,7 +243,7 @@ func (f *Fetcher) x(ctx context.Context, link string) (string, error) {
 	if err := f.embed(ctx, "https://publish.x.com/oembed", link, &answer); err != nil {
 		return "", err
 	}
-	text := ignored.ReplaceAllString(answer.HTML, "")
+	text := strip(answer.HTML)
 	text = anchor.ReplaceAllStringFunc(text, func(tag string) string {
 		m := anchor.FindStringSubmatch(tag)
 		if xLink.MatchString(m[1]) { // 投稿の日付、ハッシュタグ、相手の名前

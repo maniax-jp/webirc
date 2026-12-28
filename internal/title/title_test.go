@@ -115,12 +115,26 @@ func TestCharset(t *testing.T) {
 	})
 }
 
+// わざと作られたページでも、時間がかからない。
+func TestHostile(t *testing.T) {
+	for _, unit := range []string{"<svg><!---->", "<script </script ", "<style></style", "<!--<svg>", "<title>", "<svg><title></title>"} {
+		start := time.Now()
+		find(strings.Repeat(unit, sizeLimit/len(unit)))
+		if d := time.Since(start); d > 5*time.Second {
+			t.Errorf("%q の繰り返しに %v かかった", unit, d)
+		}
+	}
+}
+
 // T34、T37: タイトルの取り出し方。
 func TestPage(t *testing.T) {
 	const html = "text/html; charset=utf-8"
 	for name, c := range map[string]struct {
 		contentType, body, want string
 	}{
+		"見えない部分がいくつも": {html, "<!-- a --><SVG viewBox='0'><style>x</style><title>図</title></SVG ><script\n>'<title>違う</title>'</script\n>" +
+			"<svgs><title>題</title>", "題"},
+		"閉じていない部分":   {html, "<!-- <svg> <script> <style> <title>題</title>", "題"},
 		"飾りの付いたタグ":   {html, "<TITLE lang='ja'\n data-a='1'>題 &amp; &quot;名&quot; &#x3042;</TITLE >", `題 & "名" あ`},
 		"最初のもの":      {html, "<title>一</title><title>二</title>", "一"},
 		"図の中":        {html, "<svg><title>図の題</title></svg><title>題</title>", "題"},
