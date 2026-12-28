@@ -913,6 +913,11 @@ func TestConversationAPI(t *testing.T) {
 		if status := d.call("GET", path, nil, &hidden); status != 200 || hidden.Name != "#b" || hidden.Kind != "channel" || hidden.Network != "main" {
 			t.Errorf("一覧にない会話: %d %+v", status, hidden)
 		}
+		var all struct{ Conversations []chat.Source }
+		d.call("GET", "api/conversations", nil, &all)
+		if names := fmt.Sprint(all.Conversations); names != fmt.Sprintf("[{1 main #a channel} {%d main #b channel} {%d main kuro query}]", joined.ID, query.ID) {
+			t.Errorf("すべての会話: %s", names)
+		}
 		if got := d.problem("GET", "api/conversations/999", nil); got != "400 会話が見つかりません" {
 			t.Errorf("ない会話: %s", got)
 		}

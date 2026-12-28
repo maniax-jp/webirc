@@ -10,6 +10,7 @@ export const conversations = signal<ReadonlyMap<number, Conversation>>(new Map()
 export const settings = signal<Settings>({ keywords: [], stopwords: [], order: 'recent' });
 export const device = signal(0); // この端末の番号
 export const alerts = signal<string[]>([]); // サーバで起きた異常
+export const lastHighlight = signal(0); // キーワードに一致した、最後の発言の番号
 
 export const sorted = computed(() =>
   sortConversations([...conversations.value.values()], settings.value.order),
@@ -127,6 +128,7 @@ export function trim(id: number, most = 500): void {
 
 export function applyMessage(e: { message: Message; unread: number; highlight: number }): void {
   lastId = Math.max(lastId, e.message.id);
+  if (e.message.highlight) lastHighlight.value = e.message.id;
   append(e.message.conv, [e.message]);
   const c = conversations.value.get(e.message.conv);
   if (c) {

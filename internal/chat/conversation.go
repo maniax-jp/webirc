@@ -154,9 +154,26 @@ func (h *Hub) Find(id int64) (*Conversation, error) {
 
 // Source は、発言がどの会話のものかを示す。
 type Source struct {
+	ID      int64  `json:"id"`
 	Network string `json:"network"`
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
+}
+
+func (c *conversation) source() Source {
+	return Source{ID: c.ID, Network: c.Network, Name: c.Name, Kind: kindNames[c.Kind]}
+}
+
+// All は、すべての会話を番号の順に返す。一覧に出ていないものも含む。
+func (h *Hub) All() ([]Source, error) {
+	list := []Source{}
+	err := h.do(func() {
+		for _, c := range h.convs {
+			list = append(list, c.source())
+		}
+	})
+	slices.SortFunc(list, func(a, b Source) int { return cmp.Compare(a.ID, b.ID) })
+	return list, err
 }
 
 // Sources は、発言のあった会話を返す。一覧に出ていないものも含む。
@@ -165,7 +182,7 @@ func (h *Hub) Sources(list []store.Message) (map[int64]Source, error) {
 	err := h.do(func() {
 		for _, m := range list {
 			if c := h.convs[m.Conv]; c != nil {
-				sources[m.Conv] = Source{Network: c.Network, Name: c.Name, Kind: kindNames[c.Kind]}
+				sources[m.Conv] = c.source()
 			}
 		}
 	})

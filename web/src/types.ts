@@ -47,6 +47,16 @@ export interface Conversation {
   last?: Message;
 }
 
+/** 発言が、どの会話のものか。一覧に出ていない会話のこともある */
+export type Source = Pick<Conversation, 'id' | 'network' | 'name' | 'kind'>;
+
+/** いくつかの会話から集めた発言 */
+export interface Found {
+  messages: Message[]; // 新しい順
+  more: boolean;
+  convs: Record<number, Source>;
+}
+
 export interface Network {
   name: string;
   nick: string;

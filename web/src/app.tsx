@@ -1,4 +1,5 @@
 // 画面の全体。狭い画面では 1 つずつ、広い画面では並べて出す
+import { Keywords, Topics, Unread } from './across';
 import { loggedOut } from './api';
 import { ConversationPage } from './conversation';
 import { wide, wider } from './device';
@@ -7,6 +8,7 @@ import { List } from './list';
 import { Login } from './login';
 import { Info, Members } from './members';
 import { type Route, route } from './router';
+import { Search } from './search';
 import { Settings } from './settings';
 import { alerts, conversations } from './store';
 import { lost } from './stream';
@@ -56,6 +58,14 @@ function Page({ route: r }: { route: Route }) {
       return <ConversationPage id={r.id} message={r.message} />;
     case 'info':
       return <Info id={r.id} />;
+    case 'keywords':
+      return <Keywords />;
+    case 'unread':
+      return <Unread />;
+    case 'topics':
+      return <Topics />;
+    case 'search':
+      return <Search />;
     case 'join':
       return <Join />;
     case 'settings':

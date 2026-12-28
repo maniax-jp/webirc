@@ -4,10 +4,7 @@ import { call } from './api';
 import { touch } from './device';
 import { go } from './router';
 import { networks } from './store';
-import { Head, useAction } from './ui';
-
-// 名前を打つ欄では、iPhone が勝手に大文字にしたり、直したりしないようにする
-const exact = { autocapitalize: 'off', autocorrect: 'off', autocomplete: 'off', spellcheck: false } as const;
+import { exact, Head, useAction } from './ui';
 
 export function Join() {
   const { busy, note, run } = useAction();

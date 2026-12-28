@@ -1,6 +1,7 @@
 // PC のキー操作
 import { hold, rows } from './list';
 import { go, openConv, route } from './router';
+import { focusSearch } from './search';
 
 const editable = (e: Element | null) =>
   e instanceof HTMLTextAreaElement || e instanceof HTMLInputElement || e instanceof HTMLSelectElement;
@@ -25,6 +26,10 @@ export function start(): void {
     const command = e.ctrlKey || e.metaKey;
     if (e.key === 'Alt') {
       hold(true); // 続けて押したときに、順にたどれるようにする
+    } else if (command && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      go('#/search');
+      focusSearch();
     } else if (e.altKey && !command && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       move(e.key === 'ArrowUp' ? -1 : 1, e.shiftKey);

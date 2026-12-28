@@ -91,15 +91,34 @@ export function findUrls(text: string): { start: number; end: number; url: strin
 
 const count = (s: string, c: string) => s.split(c).length - 1;
 
-/** キーワードに一致した部分の位置を返す。大文字と小文字は区別しない */
+// 見た目がほとんど同じ文字。サーバの検索(internal/store/message.go の Normalize)と合わせる
+const sameLooks: Record<string, string> = { '〜': '~', '−': '-', '—': '-', '―': '-', '‐': '-', '–': '-' };
+
+/** 全角と半角、大文字と小文字の違いをなくす */
+export const fold = (text: string) =>
+  text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[〜−—―‐–]/g, (c) => sameLooks[c] as string);
+
+/** 語に一致した部分の位置を返す。全角と半角、大文字と小文字は区別しない */
 export function findWords(text: string, words: string[]): { start: number; end: number }[] {
-  const lower = text.toLowerCase();
-  if (lower.length !== text.length) return []; // 小文字にすると長さが変わる文字がある。位置がずれるので示さない
+  // そろえると長さが変わる文字があるので、元の位置を覚えておく。半角の濁点は、前の文字とまとめて扱う
+  let folded = '';
+  const from: number[] = [];
+  for (const m of text.matchAll(/.[\uff9e\uff9f\u3099\u309a]*/gsu)) {
+    const f = fold(m[0]);
+    folded += f;
+    for (let i = 0; i < f.length; i++) from.push(m.index);
+  }
+  from.push(text.length);
   const found: { start: number; end: number }[] = [];
   for (const word of words) {
-    const w = word.toLowerCase();
-    for (let i = lower.indexOf(w); w && i >= 0; i = lower.indexOf(w, i + w.length)) {
-      found.push({ start: i, end: i + w.length });
+    const w = fold(word);
+    for (let i = folded.indexOf(w); w && i >= 0; i = folded.indexOf(w, i + w.length)) {
+      let end = i + w.length;
+      while (from[end] === from[end - 1]) end++; // 1 文字の途中で終わったら、その文字の終わりまで
+      found.push({ start: from[i] as number, end: from[end] as number });
     }
   }
   return found;

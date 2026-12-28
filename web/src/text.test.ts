@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findUrls, nickColor, parseBody, parseFormat, plain } from './format';
+import { findUrls, findWords, nickColor, parseBody, parseFormat, plain } from './format';
 import { arrange, longTime, shortTime, sortConversations } from './log';
 import type { Conversation, Kind, Message } from './types';
 
@@ -122,6 +122,22 @@ describe('T65: URL のリンク', () => {
       [' と ', false, undefined, undefined],
       ['TARO', false, undefined, true],
     ]);
+  });
+});
+
+describe('語に印を付ける', () => {
+  it.each([
+    ['ハンカクも', ['ﾊﾝｶｸ'], ['ハンカク']],
+    ['ﾊﾝｶｸのｶﾞﾁｬ', ['ガチャ', '半'], ['ｶﾞﾁｬ']],
+    ['ＡＢＣとabc', ['abc'], ['ＡＢＣ', 'abc']],
+    ['㍿の話', ['株式'], ['㍿']],
+    ['明日〜明後日', ['日~明'], ['日〜明']],
+    ['𠮟る', ['る'], ['る']],
+    ['İstanbul の話', ['話'], ['話']],
+    ['たろうたろう', ['たろう', ''], ['たろう', 'たろう']],
+    ['なし', ['あり'], []],
+  ])('%s から %s', (text, words, want) => {
+    expect(findWords(text, words).map((r) => text.slice(r.start, r.end))).toEqual(want);
   });
 });
 

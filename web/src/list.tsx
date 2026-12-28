@@ -6,7 +6,7 @@ import { nickColor, plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
 import { conversations, networks, settings, sorted, totals } from './store';
-import type { Conversation, Network } from './types';
+import type { Conversation, Network, Source } from './types';
 import { Badge, Icon } from './ui';
 
 const command = /Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
@@ -109,7 +109,7 @@ function toggleOrder(): void {
 }
 
 /** 会話名の横に付ける説明。1 つ目のネットワークのチャンネルには付けない */
-export function labelOf(c: Pick<Conversation, 'kind' | 'network'>): string {
+export function labelOf(c: Source): string {
   const other = networks.value[0]?.name === c.network ? '' : c.network;
   return [c.kind === 'query' ? '1対1' : '', other].filter(Boolean).join(' ');
 }

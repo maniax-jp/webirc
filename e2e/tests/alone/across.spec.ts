@@ -1,5 +1,5 @@
 // 会話をまたぐ操作。ほかのテストの会話にも触るので、1 つずつ動かす
-import { arrived, expect, openRoom, said, test, unique } from '../../lib/site.ts';
+import { arrived, expect, openRoom, said, site, test, unique } from '../../lib/site.ts';
 
 test('T71 PC では、キーで会話を移り、直前の発言を書き直せる', async ({ kuro, api, pc }) => {
   await api.call('POST', 'read-all', { id: 2 ** 40 }); // ほかのテストの会話が、混ざらないようにする
@@ -62,4 +62,42 @@ test('T71 PC では、キーで会話を移り、直前の発言を書き直せ�
   await expect(field).toHaveValue('書き間違い');
   await field.fill('');
   for (const id of [a, b, c]) await api.call('DELETE', `conversations/${id}`);
+});
+
+test('T59 「すべて既読にする」と、ほかの端末の未読も消える。まだ見ていない発言は残る', async ({
+  kuro,
+  room,
+  api,
+  phone,
+  pc,
+}) => {
+  await api.call('POST', 'read-all', { id: 2 ** 40 });
+  const other = unique('#t');
+  const id = await api.join(other);
+  await kuro.join(other);
+  kuro.say(room.name, '未読 1', '未読 2');
+  kuro.say(other, 'たろう、未読 3');
+  await arrived(api, { id }, 'たろう、未読 3');
+  // PC は、既読にならないように、会話ではない画面を開いておく
+  await pc.goto(`${site}#/settings`);
+  const badge = (name: string) => pc.locator('.row', { hasText: name }).locator('.badge');
+  await expect(badge(room.name)).toHaveText('2');
+  await expect(badge(other)).toHaveText('1');
+  await phone.goto(`${site}#/unread`);
+  const messages = phone.locator('.unread .m p');
+  await expect(messages).toHaveCount(3);
+
+  // 開いた後に届いた発言は、押しても既読にならず、続けて表示される
+  kuro.say(room.name, '後から届いた');
+  await expect(phone.getByRole('button', { name: '後から届いた発言を読み込む' })).toBeVisible();
+  await expect(messages).toHaveCount(3);
+  const readAll = phone.getByRole('button', { name: 'すべて既読にする' });
+  await readAll.tap();
+  await expect(messages).toHaveText(['後から届いた']);
+  await expect(badge(room.name)).toHaveText('1');
+  await expect(badge(other)).toHaveCount(0);
+  await readAll.tap();
+  await expect(phone.locator('.empty')).toHaveText('未読はありません');
+  await expect(pc.locator('.list .badge')).toHaveCount(0);
+  await api.call('DELETE', `conversations/${id}`);
 });

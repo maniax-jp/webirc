@@ -44,6 +44,23 @@ export function Icon({ name, size = 23 }: { name: keyof typeof shapes; size?: nu
   );
 }
 
+/** 名前や検索の語を打つ欄に付ける指定。iPhone が、勝手に大文字にしたり、直したりしないようにする */
+export const exact = {
+  autocapitalize: 'off',
+  autocorrect: 'off',
+  autocomplete: 'off',
+  spellcheck: false,
+} as const;
+
+/** 行の全体を覆うリンク。行の中の URL は、この上に出して、別に押せるようにする */
+export function Cover({ href, label }: { href: string; label: string }) {
+  return (
+    <a class="cover" href={href}>
+      {label}
+    </a>
+  );
+}
+
 /** 件数。hit は、キーワードに一致したものが含まれることを示す */
 export function Badge({ count, hit }: { count: number; hit?: boolean }) {
   if (!count) return null;

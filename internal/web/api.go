@@ -149,6 +149,15 @@ func (s *Server) readAll(w http.ResponseWriter, r *http.Request, _ *store.Sessio
 	return ok(w, struct{}{})
 }
 
+// conversations は、すべての会話の名前を返す。一覧に出ていない会話も、検索の対象に選べるようにする。
+func (s *Server) conversations(w http.ResponseWriter, _ *http.Request, _ *store.Session) error {
+	list, err := s.hub.All()
+	if err != nil {
+		return err
+	}
+	return ok(w, map[string]any{"conversations": list})
+}
+
 // conversation は、会話の状態を返す。一覧に出ていない会話の、過去の発言を開くときに使う。
 func (s *Server) conversation(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
 	conv, err := pathID(r)

@@ -7,7 +7,7 @@ import type { Pending } from './outbox';
 import { cancel, resend } from './outbox';
 import type { Log, Reply } from './store';
 import type { Message } from './types';
-import { Body, Icon } from './ui';
+import { Body, Cover, Icon } from './ui';
 
 interface Props {
   log: Log;
@@ -216,11 +216,12 @@ interface RowProps {
   message: Message;
   cont: boolean;
   words: string[];
-  found: boolean;
+  found?: boolean;
+  link?: string; // 押したときに開くところ
 }
 
 /** 1 つの発言。新しい発言が届くたびに全部を描き直さないように、変わったものだけを描く */
-class Row extends Component<RowProps> {
+export class Row extends Component<RowProps> {
   override shouldComponentUpdate(next: RowProps): boolean {
     const p = this.props;
     return (
@@ -228,7 +229,7 @@ class Row extends Component<RowProps> {
     );
   }
 
-  override render({ message: m, cont, words, found }: RowProps) {
+  override render({ message: m, cont, words, found, link }: RowProps) {
     if (!isSpeech(m)) {
       return (
         <Event time={m.time} cont={cont} id={m.id} kind={found ? 'found' : undefined}>
@@ -247,6 +248,7 @@ class Row extends Component<RowProps> {
           {m.kind === 'action' && `* ${m.nick} `}
           <Body text={m.body} words={m.highlight ? words : undefined} />
         </p>
+        {link && <Cover href={link} label="この発言を開く" />}
       </div>
     );
   }
