@@ -6,7 +6,8 @@ const long = `https://example.com/${'a'.repeat(180)}`;
 
 /** 画面の右にはみ出している部品を返す。スクロールできる欄の中も調べる */
 const overflowing = (page: Page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
+    await new Promise(requestAnimationFrame); // 幅を変えた直後は、列の数がまだ変わっていないことがある
     const found: string[] = [];
     for (const e of document.querySelectorAll<HTMLElement>('body *')) {
       const box = e.getBoundingClientRect();
