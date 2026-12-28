@@ -49,7 +49,7 @@ function Notifications() {
       <div class="buttons">
         {status === 'off' && (
           <button type="button" class="plain" disabled={busy} onClick={() => run(push.enable)}>
-            通知を受け取る
+            {busy ? '登録しています…' : '通知を受け取る'}
           </button>
         )}
         {status === 'on' && (

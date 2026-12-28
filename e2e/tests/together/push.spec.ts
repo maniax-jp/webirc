@@ -202,6 +202,22 @@ test('T91 通知を使えないブラウザには、ホーム画面に追加す�
   await expect(pc.getByText('ホーム画面に追加')).toHaveCount(0);
 });
 
+test('T83 端末から登録の返事がなければ、待つのをやめて理由を示す', async ({ open }) => {
+  const pc = await open('pc', allowed);
+  await pc.addInitScript(() => {
+    PushManager.prototype.subscribe = () => new Promise(() => {}); // iOS のシミュレータは、こうなる
+  });
+  await pc.clock.install();
+  await pc.goto(`${site}#/settings`);
+  const start = pc.getByRole('button', { name: '通知を受け取る' });
+  await start.click();
+  await expect(pc.getByRole('button', { name: '登録しています…' })).toBeDisabled();
+  await pc.waitForTimeout(500);
+  await pc.clock.fastForward('00:20');
+  await expect(pc.getByText('通知を登録できませんでした(端末から返事がありません)')).toBeVisible();
+  await expect(start).toBeEnabled(); // もう一度試せる
+});
+
 test('T83 この端末で通知を受け取るかを、選べる', async ({ open }) => {
   const pc = await open('pc', allowed);
   // 試験の環境から Google には登録できないので、登録だけを偽物にする

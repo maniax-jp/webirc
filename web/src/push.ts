@@ -55,21 +55,31 @@ export async function disable(): Promise<void> {
 
 let registered = false; // 起動してから、登録を伝えたか
 
+const patience = 20_000; // 端末の返事を、これだけ待つ。返事が来ないまま終わらないことがある
+
 async function register(): Promise<void> {
   const { key } = await call<{ key: string }>('GET', 'push/key');
-  const { pushManager } = await navigator.serviceWorker.ready;
-  let subscription = await pushManager.getSubscription();
-  if (subscription && encode(subscription.options.applicationServerKey) !== key) {
-    await subscription.unsubscribe(); // サーバの鍵が変わったので、前の登録では届かない
-    subscription = null;
-  }
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(() => late.reject(new Error('端末から返事がありません')), patience);
+  let subscription: PushSubscription;
   try {
-    subscription ??= await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    subscription = await Promise.race([subscribe(key), late.promise]);
   } catch (e) {
     throw new Refused(0, `通知を登録できませんでした(${(e as Error).message})`);
+  } finally {
+    clearTimeout(timer);
   }
   const { endpoint, keys } = subscription.toJSON();
   await call('PUT', 'push/subscription', { endpoint, keys, url: location.origin + location.pathname });
+}
+
+/** 端末に登録する。登録してあれば、それを使う */
+async function subscribe(key: string): Promise<PushSubscription> {
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const current = await pushManager.getSubscription();
+  if (current && encode(current.options.applicationServerKey) === key) return current;
+  await current?.unsubscribe(); // サーバの鍵が変わったので、前の登録では届かない
+  return pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 }
 
 /** 鍵を、サーバが使う形(base64url)にする */
