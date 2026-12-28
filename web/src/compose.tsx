@@ -57,10 +57,10 @@ export function Compose({ conv }: { conv: Conversation }) {
     if (!f) return;
     f.style.overflowY = 'hidden';
     f.style.height = 'auto';
-    f.style.height = `${f.scrollHeight}px`;
+    f.style.height = `${f.scrollHeight + f.offsetHeight - f.clientHeight}px`;
     if (f.scrollHeight <= f.clientHeight + 1) return;
     f.style.overflowY = 'auto';
-    // 最後の行を打っている間は、その下の余白まで見せる。ブラウザに任せると、枠の線に接するほど近くなる
+    // 最後の行を打っている間は、行の下の端に合わせる。ブラウザに任せると、数 px 足りず、上に前の行の切れ端が見える
     if (f.selectionEnd === f.value.length) f.scrollTop = f.scrollHeight;
   }, [text]);
 

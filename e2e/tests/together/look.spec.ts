@@ -3,8 +3,13 @@ import { chromium, type Locator, type Page } from '@playwright/test';
 import { arrived, expect, openRoom, said, site, test, unique } from '../../lib/site.ts';
 
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-/** 欄の下に隠れている高さ */
-const hiddenBelow = (field: Locator) => field.evaluate((f) => f.scrollHeight - f.clientHeight - f.scrollTop);
+/** 長い文の最後を打っているとき、上の端で切れている行の高さと、下に隠れている高さ */
+const hidden = (field: Locator) =>
+  field.evaluate((f) => {
+    const line = Number.parseFloat(getComputedStyle(f).lineHeight);
+    const above = f.scrollTop % line;
+    return Math.max(Math.min(above, line - above), f.scrollHeight - f.clientHeight - f.scrollTop);
+  });
 const white = 'rgb(255, 255, 255)';
 const black = 'rgb(21, 23, 26)';
 
@@ -297,18 +302,22 @@ test('T118 画面の倍率がいくつでも、入力欄のスクロールバー
     }
     await field.fill(Array(9).fill('行').join('\n'));
     expect(await bar(), `${scale} 倍、9 行`).toBeGreaterThan(0);
-    expect(await hiddenBelow(field), `${scale} 倍、最後の行の下`).toBeLessThan(1);
+    expect(await hidden(field), `${scale} 倍、行の切れ端`).toBeLessThan(1.5);
     await browser.close();
   }
 });
 
-test('T118 iPhone で長い文を打つと、打っている行と、その下の余白が見えている', async ({ room, phone }) => {
+test('T118 iPhone で長い文を打つと、打っている行が見え、上下の端に行の切れ端が見えない', async ({
+  room,
+  phone,
+}) => {
   await openRoom(phone, room);
   const field = phone.locator('.compose textarea');
   await field.tap();
+  expect(await field.evaluate((f) => f.clientTop)).toBeGreaterThanOrEqual(5); // 枠の線と行の間の余白
   for (let line = 1; line <= 9; line++) {
     await phone.keyboard.type(`${line} 行目`);
-    expect(await hiddenBelow(field), `${line} 行目`).toBeLessThan(1);
+    expect(await hidden(field), `${line} 行目`).toBeLessThan(1);
     await phone.keyboard.press('Enter');
   }
   // 前の行を直している間は、そこから動かさない

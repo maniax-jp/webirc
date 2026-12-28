@@ -593,11 +593,13 @@ time,
   padding: 0;
 }
 .compose textarea {
+  --room: 7px; /* 上下の余白。padding だと、長い文を動かしたときに、行の切れ端が見えるので、透明な枠で作る */
   flex: 1;
   min-width: 0;
-  max-height: 160px;
-  padding: 7px 13px;
-  border: 0;
+  max-height: calc(6lh + 2 * var(--room));
+  padding: 0 13px;
+  border: solid transparent;
+  border-width: var(--room) 0;
   background: none;
   line-height: inherit;
   resize: none;
@@ -1230,7 +1232,7 @@ time,
     line-height: 22.5px;
   }
   .compose textarea {
-    padding: 8px 13px;
+    --room: 8px;
   }
   .compose .send {
     display: none;

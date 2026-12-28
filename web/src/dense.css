@@ -179,7 +179,8 @@
     border-radius: 9px;
   }
   .dense .compose textarea {
-    padding: 5px 11px;
+    --room: 5px;
+    padding: 0 11px;
   }
   .dense .send {
     width: 36px;
@@ -326,7 +327,8 @@
     border-radius: 6px;
   }
   .dense .compose textarea {
-    padding: 3px 10px;
+    --room: 3px;
+    padding: 0 10px;
   }
 
   .dense .result {
