@@ -58,6 +58,7 @@ test('T48 過去ログを取り込むと、会話の上に続きが出て、入�
     compose([
       'run',
       '--rm',
+      '--no-deps',
       '-v',
       `${process.env.HOST_DIR}/${old}:/import:ro`,
       'webirc2',
