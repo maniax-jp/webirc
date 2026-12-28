@@ -78,7 +78,7 @@ export interface State {
   conversations: Conversation[];
   settings: Settings;
   lastId: number;
-  imported: number; // 過去ログを取り込んだ時刻
+  renumbered: number; // 発言の番号が変わった時刻(過去ログを取り込んだとき、写しから戻したとき)
   release: string;
   stream: string;
   version: string;

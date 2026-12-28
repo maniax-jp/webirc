@@ -146,12 +146,12 @@ func TestImport(t *testing.T) {
 	if err := db.SaveConversation(&existing); err != nil {
 		t.Fatal(err)
 	}
-	if at, err := db.Imported(); at != 0 || err != nil {
+	if at, err := db.Renumbered(); at != 0 || err != nil {
 		t.Errorf("取り込む前の時刻: %d, %v", at, err)
 	}
 	files := golden(t)
 	r := run(t, put(t, files), db)
-	if at, err := db.Imported(); time.Since(time.UnixMilli(at)) > time.Minute || err != nil {
+	if at, err := db.Renumbered(); time.Since(time.UnixMilli(at)) > time.Minute || err != nil {
 		t.Errorf("取り込んだ時刻: %d, %v", at, err)
 	}
 	if r.Unreadable.Count != 0 || r.Converted.Count != 0 || r.Recorded != 0 || len(r.Unknown) != 0 || r.Conversations != 12 {

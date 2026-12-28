@@ -50,15 +50,15 @@ type Hub struct {
 	stop    context.CancelFunc // 裏で調べているものをやめる
 
 	// ここから下は、Run の処理の中だけで使う
-	cfg      *config.Config
-	networks []*network
-	convs    map[int64]*conversation
-	subs     map[*Subscription]bool
-	settings Settings
-	imported int64            // 過去ログを取り込んだ時刻
-	sends    map[string]*send // 送っている途中の発言。画面が付けた識別子で引く
-	titles   int              // 調べている途中か、投稿を待っているタイトルの数
-	notices  int              // 自動処理で送った文の数。送るときの識別子に使う
+	cfg        *config.Config
+	networks   []*network
+	convs      map[int64]*conversation
+	subs       map[*Subscription]bool
+	settings   Settings
+	renumbered int64            // 発言の番号が変わった時刻
+	sends      map[string]*send // 送っている途中の発言。画面が付けた識別子で引く
+	titles     int              // 調べている途中か、投稿を待っているタイトルの数
+	notices    int              // 自動処理で送った文の数。送るときの識別子に使う
 
 	textFailed map[string]bool // テキストログを書けなかったところ
 	unseen     []string        // 画面が 1 つもつながっていないときに起きた異常。次につないだ画面に見せる
@@ -92,7 +92,7 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	var err error
-	if h.imported, err = h.store.Imported(); err != nil {
+	if h.renumbered, err = h.store.Renumbered(); err != nil {
 		return nil, err
 	}
 	saved, err := h.store.Conversations()

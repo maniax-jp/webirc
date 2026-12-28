@@ -132,6 +132,46 @@ func TestFirstIDAfterImport(t *testing.T) {
 	}
 }
 
+// 写しから戻すと、写した後の番号を、別の発言に使うことになる。端末に読み直させるための印が付く。
+func TestBackup(t *testing.T) {
+	dir := t.TempDir()
+	path, target := filepath.Join(dir, "a.db"), filepath.Join(dir, "写し.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	add(t, s, Message{Conv: 1, Body: "写しの前"})
+	for range 2 { // 2 回目は、前の写しを置き換える
+		if err := Backup(path, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(t, s, Message{Conv: 1, Body: "写しの後"})
+	if err := Backup(path, path); err == nil {
+		t.Error("使っているデータベースに、上書きしようとした")
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "写し*"))
+	if err != nil || len(files) != 1 {
+		t.Errorf("書きかけのファイルが残っている: %q, %v", files, err)
+	}
+
+	restored, err := Open(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	if id := restored.LastID(); id != 1 {
+		t.Errorf("最後の番号が %d", id)
+	}
+	if at, err := restored.Renumbered(); time.Since(time.UnixMilli(at)) > time.Minute || err != nil {
+		t.Errorf("写しに印がない: %d, %v", at, err)
+	}
+	if at, err := s.Renumbered(); at != 0 || err != nil {
+		t.Errorf("使っているほうにも印が付いた: %d, %v", at, err)
+	}
+}
+
 func TestUnread(t *testing.T) {
 	s := open(t)
 	for _, m := range []Message{

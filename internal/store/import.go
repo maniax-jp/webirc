@@ -30,20 +30,22 @@ func (s *Store) Import(most int64, run func(*Importer) error) error {
 	if err := run(&Importer{tx: tx, insert: tx.Stmt(s.insert), nextID: -most}); err != nil {
 		return err
 	}
-	if err := saveSetting(tx, importedName, time.Now().UnixMilli()); err != nil {
+	if err := renumber(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-const importedName = "imported"
+const renumberedName = "renumbered"
 
-// Imported は、最後に過去の発言を取り込んだ時刻(UNIX 時刻のミリ秒)を返す。取り込むたびに番号が変わるので、
-// 画面は、この時刻が変わっていたら、端末に残してある発言を捨てる。取り込んでいなければ 0 を返す。
-func (s *Store) Imported() (at int64, err error) {
-	_, err = s.Setting(importedName, &at)
+// Renumbered は、同じ番号が前と別の発言を指すようになった時刻(UNIX 時刻のミリ秒)を返す。
+// 画面は、この時刻が変わっていたら、端末に残してある発言を捨てる。まだなければ 0 を返す。
+func (s *Store) Renumbered() (at int64, err error) {
+	_, err = s.Setting(renumberedName, &at)
 	return at, err
 }
+
+func renumber(db execer) error { return saveSetting(db, renumberedName, time.Now().UnixMilli()) }
 
 // AddMessage は、発言を入れ、番号を m.ID に入れる。古い順に呼ぶ。
 func (im *Importer) AddMessage(m *Message) error {
@@ -100,5 +102,17 @@ func Backup(path, target string) error {
 	if _, err := db.Exec("VACUUM INTO ?", f.Name()); err != nil {
 		return fmt.Errorf("写しを作れません: %w", err)
 	}
+	if err := markCopy(f.Name()); err != nil {
+		return fmt.Errorf("写しに書けません: %w", err)
+	}
 	return os.Rename(f.Name(), target)
+}
+
+// markCopy は、写しから戻したときに、端末が発言を読み直すようにする。写した後に付けた番号を、別の発言に使うことになるため。
+func markCopy(path string) error {
+	db, err := sql.Open("sqlite", source(path))
+	if err != nil {
+		return err
+	}
+	return errors.Join(renumber(db), db.Close())
 }

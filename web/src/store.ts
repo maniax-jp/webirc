@@ -68,7 +68,7 @@ export const membersOf = (id: number) => slot<Member[] | null>(members, id, null
 
 let lastId = 0; // ここまでの発言は、読み込んである範囲に、抜けなく入っている
 let newestId = 0; // サーバにある、最後の発言の番号
-let imported = 0; // サーバが、過去ログを取り込んだ時刻
+let renumbered = 0; // 発言の番号が変わった時刻
 export const lastReceived = () => lastId;
 
 let changed: (id: number) => void = () => {};
@@ -88,8 +88,8 @@ export function applyState(s: State): void {
     release.value = s.release;
     // lastId は、抜けていた発言を足してから進める。その前に切れても、次につないだときに受け取れる
     newestId = s.lastId;
-    if (s.imported !== imported) discard(); // 取り込んだ発言が増えて、番号も変わった
-    imported = s.imported;
+    if (s.renumbered !== renumbered) discard(); // 同じ番号が、前とは別の発言を指している
+    renumbered = s.renumbered;
     // 参加者は、必要になったら読み直す
     for (const [id, m] of members) if (m.value) refreshMembers(id);
   });
@@ -329,7 +329,7 @@ export const networkOf = (c: Conversation) => networks.value.find((n) => n.name 
 // ---- 端末に保存した内容 ----
 
 export interface Saved {
-  state: Pick<State, 'networks' | 'conversations' | 'settings' | 'lastId' | 'imported' | 'device'>;
+  state: Pick<State, 'networks' | 'conversations' | 'settings' | 'lastId' | 'renumbered' | 'device'>;
   logs: [number, Log][];
 }
 
@@ -338,7 +338,7 @@ export const snapshot = (): Saved['state'] => ({
   conversations: [...conversations.value.values()],
   settings: settings.value,
   lastId,
-  imported,
+  renumbered,
   device: device.value,
 });
 
@@ -358,7 +358,7 @@ export function restore(saved: Saved): void {
     settings.value = saved.state.settings;
     device.value = saved.state.device;
     lastId = saved.state.lastId;
-    imported = saved.state.imported ?? 0; // 前の版が残したものには、入っていない
+    renumbered = saved.state.renumbered ?? 0; // 前の版が残したものには、入っていない
     for (const [id, log] of saved.logs) logOf(id).value = log;
   });
 }

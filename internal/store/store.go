@@ -169,9 +169,12 @@ func (s *Store) Setting(name string, value any) (bool, error) {
 // SaveSetting は、設定を保存する。
 func (s *Store) SaveSetting(name string, value any) error { return saveSetting(s.w, name, value) }
 
-func saveSetting(db interface {
+// execer は、データベースそのものか、途中の取引。
+type execer interface {
 	Exec(string, ...any) (sql.Result, error)
-}, name string, value any) error {
+}
+
+func saveSetting(db execer, name string, value any) error {
 	text, err := json.Marshal(value)
 	if err != nil {
 		return err
