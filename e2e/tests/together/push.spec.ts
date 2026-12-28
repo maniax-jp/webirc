@@ -1,12 +1,13 @@
 // 通知: 表示、押したときの移動、アイコンの数字、設定の画面
 import type { BrowserContext, Page, Worker } from '@playwright/test';
-import { arrived, expect, openRoom, said, site, test } from '../../lib/site.ts';
+import { type Api, arrived, expect, openRoom, said, site, test } from '../../lib/site.ts';
 
 /** Service Worker の中で使うもの。画面の型とは一緒に読み込めないので、使う分だけを書く */
 type Scope = EventTarget & {
   registration: ServiceWorkerRegistration;
   NotificationEvent: new (type: string, init: { notification?: Notification }) => Event;
   badge?: number;
+  shown: number; // 表示が済んだ通知の数
 };
 
 /** 通知を許可した PC */
@@ -15,10 +16,20 @@ const allowed = { permissions: ['notifications'] };
 async function serviceWorker(page: Page): Promise<Worker> {
   await page.evaluate(() => navigator.serviceWorker.ready);
   const context = page.context();
-  return context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+  await worker.evaluate(() => {
+    const scope = globalThis as unknown as Scope;
+    const show = scope.registration.showNotification.bind(scope.registration);
+    scope.shown = 0;
+    scope.registration.showNotification = async (...args) => {
+      await show(...args);
+      scope.shown++;
+    };
+  });
+  return worker;
 }
 
-/** サーバから通知が届いたことにする。内容は internal/push が作るものと同じ形 */
+/** サーバから通知が届いたことにして、表示されるまで待つ。内容は internal/push が作るものと同じ形 */
 async function deliver(
   page: Page,
   conv: number,
@@ -38,12 +49,16 @@ async function deliver(
   });
   await cdp.send('ServiceWorker.enable');
   const registrationId = await registered;
-  const text = JSON.stringify({ web_push: 8030, mutable: true, notification });
+  // 表示の途中で一覧を取ると、Chrome が通知を忘れてしまう。済んだことは、数で確かめる
+  const worker = page.context().serviceWorkers()[0] as Worker;
+  const count = () => worker.evaluate(() => (globalThis as unknown as Scope).shown);
+  const before = await count();
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin: new URL(site).origin,
     registrationId,
-    data: text,
+    data: JSON.stringify({ web_push: 8030, mutable: true, notification }),
   });
+  await expect.poll(count).toBe(before + 1);
 }
 
 const shown = (worker: Worker) =>
@@ -60,6 +75,11 @@ const press = (worker: Worker) =>
     scope.dispatchEvent(new scope.NotificationEvent('notificationclick', { notification }));
   });
 
+async function messagesOf(api: Api, id: number): Promise<{ id: number; body: string }[]> {
+  const path = `conversations/${id}/messages?limit=500`;
+  return (await api.call<{ messages: { id: number; body: string }[] }>('GET', path)).messages;
+}
+
 /** アイコンの数字を変える呼び出しを、記録に置き換える */
 async function watchBadge(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
@@ -75,10 +95,7 @@ test('T85 通知を押すと、その発言が見える位置に出る', async (
     Array.from({ length: 400 }, (_, i) => `発言 ${i + 1}`),
   );
   await arrived(api, room, '発言 400');
-  const { messages } = await api.call<{ messages: { id: number; body: string }[] }>(
-    'GET',
-    `conversations/${room.id}/messages?limit=500`,
-  );
+  const messages = await messagesOf(api, room.id);
   const idOf = (text: string) => messages.find((m) => m.body === text)?.id as number;
 
   const pc = await open('pc', allowed);
@@ -118,10 +135,7 @@ test('T85 過去の発言を開いているとき、「最新へ」で最新に�
     Array.from({ length: 300 }, (_, i) => `発言 ${i + 1}`),
   );
   await arrived(api, room, '発言 300');
-  const { messages } = await api.call<{ messages: { id: number; body: string }[] }>(
-    'GET',
-    `conversations/${room.id}/messages?limit=500`,
-  );
+  const messages = await messagesOf(api, room.id);
   const old = messages.find((m) => m.body === '発言 50')?.id as number;
   await phone.goto(`${site}#/c/${room.id}/${old}`); // iPhone では、通知から直接この形で開く
   await expect(said(phone, '発言 50')).toBeInViewport();
@@ -158,7 +172,8 @@ test('T86 アイコンの数字が、読んでいないキーワードと 1 対 
     };
   });
   const id = Number((await query.getAttribute('href'))?.split('/').at(-1));
-  await deliver(pc, id, 1, kuro.nick, '1 対 1 の話');
+  const last = (await messagesOf(api, id)).at(-1)?.id as number;
+  await deliver(pc, id, last, kuro.nick, '1 対 1 の話');
   await expect.poll(() => worker.evaluate(() => (globalThis as unknown as Scope).badge)).toBe(3);
   await expect.poll(() => shown(worker)).toEqual([`${kuro.nick}|1 対 1 の話`]);
   await query.click();

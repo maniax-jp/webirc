@@ -1,5 +1,5 @@
 // この端末の通知と、アイコンの数字
-import { effect, signal } from '@preact/signals';
+import { computed, effect, signal } from '@preact/signals';
 import { call, live, Refused, reasonOf } from './api';
 import { recall, remember } from './device';
 import { go, openConv, parse } from './router';
@@ -107,19 +107,23 @@ export function start(): void {
   effect(() => {
     if (live.value) navigator.setAppBadge?.(badge.value).catch(() => {}); // 0 なら消える
   });
+  // どこかの会話を読み進めたら、その分の通知を片付ける
+  const progress = computed(() => {
+    let sum = 0;
+    for (const c of conversations.value.values()) sum += c.readId;
+    return sum;
+  });
   let timer = 0;
   effect(() => {
-    if (!conversations.value.size || !live.value) return;
+    if (!live.value || !progress.value) return;
     clearTimeout(timer);
     timer = setTimeout(tidy, 500);
   });
 }
 
-/** 読んだ発言の通知を片付ける */
+/** 読んだ発言の通知の片付けを、Service Worker に頼む */
 async function tidy(): Promise<void> {
   const registration = await navigator.serviceWorker?.getRegistration();
-  for (const shown of (await registration?.getNotifications?.()) ?? []) {
-    const conv = conversations.value.get(shown.data?.conv);
-    if (conv && shown.data.message <= conv.readId) shown.close();
-  }
+  const read = new Map([...conversations.value.values()].map((c) => [c.id, c.readId]));
+  registration?.active?.postMessage({ read });
 }

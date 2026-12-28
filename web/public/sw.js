@@ -43,18 +43,41 @@ async function serve(request, name) {
 
 // ---- 通知 ----
 
-worker.addEventListener('push', (event) => event.waitUntil(receive(event)));
-
-/** @param {PushEvent} event */
-async function receive(event) {
+worker.addEventListener('push', (event) => {
   // iPhone は、本文を読み取った結果を event.notification に入れて渡し、表示も自分で行う(宣言型の通知)
   const proposed = /** @type {{ notification?: Notification }} */ (event).notification;
   const n = proposed ?? event.data?.json().notification;
   if (!n) return;
   const { title, body, tag, lang, data } = n;
-  if (data?.badge !== undefined) await navigator.setAppBadge?.(data.badge).catch(() => {});
+  if (data?.badge !== undefined) {
+    event.waitUntil(Promise.resolve(navigator.setAppBadge?.(data.badge)).catch(() => {}));
+  }
   if (proposed) return;
-  await worker.registration.showNotification(title, { body, tag, lang, data, icon: 'icons/icon-192.png' });
+  const options = { body, tag, lang, data, icon: 'icons/icon-192.png' };
+  event.waitUntil(inTurn(() => worker.registration.showNotification(title, options)));
+});
+
+// 表示している途中で一覧を取ると、Chrome はその通知を忘れ、押しても反応しなくなる。1 つずつ順に行う
+let turn = Promise.resolve();
+/** @param {() => Promise<void>} work */
+const inTurn = (work) => {
+  turn = turn.then(work, work);
+  return turn;
+};
+
+// 画面から、どこまで読んだかが届く
+worker.addEventListener('message', (event) => {
+  if (event.data?.read) event.waitUntil(inTurn(() => tidy(event.data.read)));
+});
+
+/**
+ * 読んだ発言の通知を片付ける。
+ * @param {Map<number, number>} read 会話の番号と、読んだ最後の発言の番号
+ */
+async function tidy(read) {
+  for (const n of await worker.registration.getNotifications()) {
+    if (n.data?.message <= (read.get(n.data.conv) ?? Number.NEGATIVE_INFINITY)) n.close();
+  }
 }
 
 worker.addEventListener('notificationclick', (event) => {
