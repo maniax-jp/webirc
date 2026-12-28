@@ -2,14 +2,20 @@ import './style.css';
 import { render } from 'preact';
 import { App } from './app';
 import { recall, wide } from './device';
+import * as offline from './offline';
 import * as presence from './presence';
 import { go, route } from './router';
 import { conversations } from './store';
 import * as stream from './stream';
+import * as update from './update';
+import * as viewport from './viewport';
 
+await offline.start();
+viewport.start();
 const root = document.getElementById('app');
 if (root) render(<App />, root);
 presence.start();
+update.start();
 stream.run();
 
 // 広い画面では、前に開いていた会話を最初から開いておく

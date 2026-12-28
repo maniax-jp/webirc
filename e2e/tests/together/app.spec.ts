@@ -1,0 +1,130 @@
+// アプリとしての動き: オフライン、ログアウト、インストール、2 つの共存
+import net from 'node:net';
+import { type BrowserContext, chromium } from '@playwright/test';
+import { expect, openRoom, password, said, site, test, texts } from '../../lib/site.ts';
+
+const second = 'https://web/webirc2/';
+
+for (const kind of ['phone', 'pc'] as const) {
+  test(`T79 通信できない状態で開いても、前回の内容が読める(${kind})`, async ({
+    kuro,
+    room,
+    api,
+    line,
+    open,
+  }) => {
+    const page = await open(kind, { proxy: line.proxy });
+    await openRoom(page, room);
+    kuro.say(room.name, ...Array.from({ length: 30 }, (_, i) => `前回の内容 ${i + 1}`));
+    await expect(said(page, '前回の内容 30')).toBeVisible();
+    await api.untilRead(room.id);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForTimeout(2500); // 端末への保存は、少し遅れて行う
+    const context = page.context();
+    await page.close();
+    line.cut();
+
+    const again = await context.newPage();
+    const start = Date.now();
+    await openRoom(again, room);
+    await expect(said(again, '前回の内容 30')).toBeInViewport();
+    expect(Date.now() - start).toBeLessThan(2000);
+    expect(await texts(again)).toHaveLength(30);
+    await expect(again.getByText('前回の内容を表示しています')).toBeVisible();
+
+    // つながったら、続きが抜けなく届く
+    kuro.say(room.name, '閉じている間');
+    line.restore();
+    await expect(said(again, '閉じている間')).toBeVisible({ timeout: 15_000 });
+    expect(await texts(again)).toHaveLength(31);
+    await expect(again.getByText('前回の内容を表示しています')).toHaveCount(0);
+  });
+}
+
+/** 端末に残っているものを、文字にして返す */
+const kept = (context: BrowserContext, url: string) =>
+  context.pages()[0]?.evaluate(async (path) => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open(`webirc:${path}`);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const saved = await new Promise((resolve) => {
+      const request = db.transaction('saved').objectStore('saved').getAll();
+      request.onsuccess = () => resolve(request.result);
+    });
+    db.close();
+    const local = Object.entries(localStorage).filter(([key]) => key.startsWith(`webirc:${path}:`));
+    return JSON.stringify([saved, local]);
+  }, new URL(url).pathname);
+
+test('T99 ログアウトすると、端末に保存した発言が消える', async ({ kuro, room, open }) => {
+  const page = await open('pc', { storageState: undefined });
+  await page.goto(site);
+  await page.getByLabel('パスワード').fill('まちがい');
+  await page.getByRole('button', { name: 'ログイン' }).click();
+  await expect(page.locator('.notice')).toHaveText('パスワードが違います');
+  await page.getByLabel('パスワード').fill(password);
+  await page.getByRole('button', { name: 'ログイン' }).click();
+  await page.locator('.row', { hasText: room.name }).click();
+  kuro.say(room.name, '秘密の話');
+  await expect(said(page, '秘密の話')).toBeVisible();
+  await page.locator('.compose .field').fill('書きかけの秘密');
+  await expect.poll(() => kept(page.context(), site)).toContain('秘密の話');
+  expect(await kept(page.context(), site)).toContain('書きかけの秘密');
+
+  await page.goto(`${site}#/settings`);
+  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await expect(page.getByLabel('パスワード')).toBeVisible();
+  await expect.poll(() => kept(page.context(), site)).toBe('[[],[]]');
+  // 開き直しても、ログインの画面になる
+  await page.reload();
+  await expect(page.getByLabel('パスワード')).toBeVisible();
+  await expect(page.locator('.row')).toHaveCount(0);
+});
+
+test('T104 同じドメインの 2 つは、別々にログインでき、互いに影響しない', async ({ open }) => {
+  const one = await open('pc');
+  await one.goto(site);
+  await expect(one.locator('.foot b')).toHaveText('Taro');
+  const two = await one.context().newPage();
+  await two.goto(second);
+  await expect(two.getByLabel('パスワード')).toBeVisible();
+  await two.getByLabel('パスワード').fill(password);
+  await two.getByRole('button', { name: 'ログイン' }).click();
+  await expect(two.locator('.foot b')).toHaveText('Jiro');
+  await expect.poll(() => kept(two.context(), second)).toContain('Jiro');
+  await two.goto(`${second}#/settings`);
+  await two.getByRole('button', { name: 'ログアウト' }).click();
+  await expect(two.getByLabel('パスワード')).toBeVisible();
+  await one.reload();
+  await expect(one.locator('.foot b')).toHaveText('Taro');
+  await expect.poll(() => kept(one.context(), site)).toContain('Taro');
+});
+
+test('T104 どちらも、アプリとしてインストールできる', async () => {
+  // Chrome 自身の判定は、証明書の要らない localhost で調べる
+  const gates = ['webirc', 'webirc2'].map((host) =>
+    net.createServer((c) => {
+      const s = net.connect(8080, host);
+      c.on('error', () => {}).pipe(s);
+      s.on('error', () => {}).pipe(c);
+    }),
+  );
+  const context = await chromium.launchPersistentContext('', { channel: 'chromium' });
+  const ids = [];
+  for (const [i, path] of ['/webirc/', '/webirc2/'].entries()) {
+    const gate = gates[i] as net.Server;
+    await new Promise<void>((resolve) => gate.listen(0, '127.0.0.1', resolve));
+    const page = await context.newPage();
+    await page.goto(`http://localhost:${(gate.address() as net.AddressInfo).port}${path}`);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const cdp = await context.newCDPSession(page);
+    const { errors, data } = await cdp.send('Page.getAppManifest');
+    expect(errors).toEqual([]);
+    expect((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors).toEqual([]);
+    ids.push(JSON.parse(data as string).id);
+  }
+  expect(ids).toEqual(['/webirc/', '/webirc2/']);
+  await context.close();
+  for (const gate of gates) gate.close();
+});

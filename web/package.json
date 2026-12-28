@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "format": "biome check --write .",
-    "check": "tsc && biome ci . && vitest run"
+    "check": "tsc && tsc -p tsconfig.sw.json && biome ci . && vitest run"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",

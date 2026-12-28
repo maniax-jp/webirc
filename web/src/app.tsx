@@ -6,6 +6,7 @@ import { List } from './list';
 import { Login } from './login';
 import { Info, Members } from './members';
 import { type Route, route } from './router';
+import { Settings } from './settings';
 import { alerts, conversations } from './store';
 import { lost } from './stream';
 
@@ -54,6 +55,8 @@ function Page({ route: r }: { route: Route }) {
       return <ConversationPage id={r.id} />;
     case 'info':
       return <Info id={r.id} />;
+    case 'settings':
+      return <Settings />;
     default:
       return <p class="empty">会話を選んでください</p>;
   }

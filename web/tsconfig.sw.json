@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2024", "WebWorker"], "types": [], "checkJs": true, "allowJs": true },
+  "include": ["public/sw.js"]
+}

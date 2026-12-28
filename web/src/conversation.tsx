@@ -13,6 +13,8 @@ import { BackButton, Icon } from './ui';
 
 const reach = 1000; // 未読がこれより多いときは、線の位置まではさかのぼらない
 
+const patience = 2_000; // 読み込みに時間がかかるときは、読み込んである分だけで画面を出す
+
 /** 「ここから未読」の線を引けるところまで、発言を読み込む */
 async function loadUntil(id: number, line: number | null): Promise<void> {
   const log = store.logOf(id);
@@ -80,14 +82,14 @@ function Messages({ conv }: { conv: Conversation }) {
 
   useEffect(() => {
     remember('last', id);
-    loadUntil(id, line.value).then(
-      () => setReady(true),
-      (e) => {
-        setProblem(reasonOf(e));
-        setReady(true);
-      },
-    );
-    return () => store.trim(id);
+    const timer = setTimeout(() => setReady(true), patience);
+    loadUntil(id, line.value)
+      .catch((e) => setProblem(reasonOf(e)))
+      .finally(() => setReady(true));
+    return () => {
+      clearTimeout(timer);
+      store.trim(id);
+    };
   }, [id]);
 
   // つながっていなくて読めなかったときは、つながってから読む

@@ -21,11 +21,11 @@ export function remember(name: string, value: unknown): void {
   }
 }
 
-/** ログアウトしたときに、この端末に残した文を消す */
+/** ログアウトしたときに、この端末に残した文などを消す。見た目の設定は残す */
 export function forgetAll(): void {
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(prefix)) localStorage.removeItem(key);
+      if (key.startsWith(prefix) && key !== `${prefix}look`) localStorage.removeItem(key);
     }
   } catch {
     // 何も残っていない

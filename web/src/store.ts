@@ -90,7 +90,11 @@ export function applyMissed(list: Message[]): void {
 
 /** 抜けが多すぎて補えないとき。読み込んであった分は捨てて、読み直す */
 export async function applyGap(open: number): Promise<void> {
-  for (const [id, log] of logs) if (id !== open) log.value = null;
+  for (const [id, log] of logs) {
+    if (id === open || !log.value) continue;
+    log.value = null;
+    changed(id);
+  }
   if (open) await loadLatest(open); // 読めるまでは、前の内容を出しておく
 }
 

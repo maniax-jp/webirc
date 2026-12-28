@@ -73,7 +73,7 @@ func play(t *testing.T, channels []string, test func(t *testing.T, s *site)) {
 		defer db.Close()
 		s := &site{t: t, store: db, irc: irctest.NewServer(t), conns: make(chan net.Conn)}
 		cfg := &config.Config{
-			Web:  config.Web{BasePath: base, AppName: "a<b", PasswordHash: testHash},
+			Web:  config.Web{BasePath: base, AppName: `a<b"c`, PasswordHash: testHash},
 			User: config.User{Nick: "Taro", User: "taro", Name: "たろう"},
 		}
 		if channels != nil {
@@ -83,9 +83,11 @@ func play(t *testing.T, channels []string, test func(t *testing.T, s *site)) {
 			t.Fatal(err)
 		}
 		files := fstest.MapFS{
-			"index.html":       {Data: []byte("<title>%APP_NAME%</title>")},
-			"assets/app-1a.js": {Data: []byte("console.log(1)")},
-			".gitkeep":         {},
+			"index.html":           {Data: []byte(`<meta content="%VERSION%"><title>%APP_NAME%</title>`)},
+			"assets/app-1a.js":     {Data: []byte("console.log(1)")},
+			"manifest.webmanifest": {Data: []byte(`{"id": "%BASE_PATH%", "name": "%APP_NAME%"}`)},
+			"sw.js":                {Data: []byte("const version = '%VERSION%', files = JSON.parse('%FILES%')")},
+			".gitkeep":             {},
 		}
 		if s.server, err = New(Options{Config: cfg.Web, Store: db, Hub: s.hub, Files: files}); err != nil {
 			t.Fatal(err)
@@ -511,7 +513,8 @@ func TestFiles(t *testing.T) {
 			return r, string(data)
 		}
 		r, body := get("")
-		if body != "<title>a&lt;b</title>" || r.Header.Get("Cache-Control") != "no-cache" || r.Header.Get("Content-Type") != "text/html; charset=utf-8" {
+		version := s.server.files.version
+		if body != `<meta content="`+version+`"><title>a&lt;b&#34;c</title>` || r.Header.Get("Cache-Control") != "no-cache" || r.Header.Get("Content-Type") != "text/html; charset=utf-8" {
 			t.Errorf("index.html: %q %v", body, r.Header)
 		}
 		for name, want := range map[string]string{"Content-Security-Policy": "default-src 'none'", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"} {
@@ -526,6 +529,28 @@ func TestFiles(t *testing.T) {
 		if r, _ := get(""); r.StatusCode != 304 {
 			t.Errorf("変わっていないとき: %d", r.StatusCode)
 		}
+		// T104: アプリの定義と、端末に置く部品の一覧
+		delete(d.header, "If-None-Match")
+		var manifest struct{ ID, Name string }
+		r, body = get("manifest.webmanifest")
+		if err := json.Unmarshal([]byte(body), &manifest); err != nil || manifest.ID != base || manifest.Name != `a<b"c` {
+			t.Errorf("アプリの定義: %q, %v", body, err)
+		}
+		if got := r.Header.Get("Content-Type"); got != "application/manifest+json" {
+			t.Errorf("アプリの定義の種類: %s", got)
+		}
+		want := "const version = '" + version + `', files = JSON.parse('["assets/app-1a.js","./","manifest.webmanifest"]')`
+		if _, body := get("sw.js"); body != want {
+			t.Errorf("Service Worker: %s, want %s", body, want)
+		}
+		renamed, err := loadFiles(fstest.MapFS{"index.html": {}}, config.Web{BasePath: base, AppName: "a"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if other, _ := loadFiles(fstest.MapFS{"index.html": {}}, config.Web{BasePath: base, AppName: "b"}); other.version == renamed.version {
+			t.Error("名前を変えても、版が変わらない")
+		}
+
 		for _, path := range []string{"none", ".gitkeep", "assets/", "api/none"} {
 			if r, _ := get(path); r.StatusCode != 404 {
 				t.Errorf("%s: %d", path, r.StatusCode)
