@@ -144,7 +144,7 @@ func (n *network) offline(reason string) {
 	n.waiters = nil
 	n.hub.failSends(n)
 	for _, c := range n.conversations() {
-		c.regain = nil
+		c.regain, c.unwanted = nil, false
 		if c.joined {
 			c.leave()
 			n.hub.add(c, store.Message{Kind: store.Disconnect, Nick: n.nick, Body: reason, Self: true}, now)
@@ -339,9 +339,14 @@ func (n *network) onJoin(m irc.Message, self bool, at time.Time) {
 			}
 		}
 		c.leave()
-		c.joined, c.entering, c.problem, c.Open = true, true, "", true
+		c.joined, c.entering, c.problem = true, true, ""
 		c.Name = name // 大文字と小文字は、サーバでの書き方に合わせる
-		n.hub.save(c)
+		if c.unwanted {
+			n.hub.close(c, "")
+		} else {
+			c.Open = true
+			n.hub.save(c)
+		}
 	}
 	if c == nil {
 		return

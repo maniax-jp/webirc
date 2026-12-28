@@ -151,6 +151,9 @@ func (n *network) startJoin(name, key string) (*waiter, error) {
 	if key == "" { // 前に使ったキーで入り直す
 		key = n.keyOf(name)
 	}
+	if c != nil {
+		c.unwanted = false
+	}
 	n.client.Join(irc.Channel{Name: name, Key: key})
 	var w *waiter
 	w = n.wait(func(m irc.Message) (bool, error) {
@@ -193,6 +196,7 @@ func (h *Hub) Close(id int64, reason string) error {
 }
 
 func (h *Hub) close(c *conversation, reason string) {
+	c.unwanted = !c.joined && c.net.online
 	if c.joined {
 		params := []string{c.Name}
 		if reason != "" {

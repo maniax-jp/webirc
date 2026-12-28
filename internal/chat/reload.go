@@ -60,6 +60,9 @@ func (h *Hub) reload(cfg *config.Config) {
 		}
 		for _, ch := range c.AutoJoin() {
 			if !slices.Contains(channels, ch) {
+				if old := n.find(ch.Name); old != nil {
+					old.unwanted = false
+				}
 				n.client.Join(irc.Channel{Name: ch.Name, Key: ch.Key})
 			}
 		}

@@ -515,6 +515,43 @@ func TestJoinAndPart(t *testing.T) {
 	})
 }
 
+// T25: 参加の返事を待つ間に閉じたチャンネルは、参加できたら、すぐに退出する。
+func TestCloseWhileJoining(t *testing.T) {
+	play(t, testConfig(networkConfig("main", "#a")), func(t *testing.T, w *world) {
+		c := w.servers["main:6667"].Accept()
+		c.Login("Taro")
+		c.Expect("JOIN #a")
+		w.hub.Close(w.conv("main", "#a").ID, "")
+		c.Quiet(time.Second)
+		enter(c, "#a", "@Taro", "kuro")
+		c.Expect("PART #a")
+		if _, ok := w.find("main", "#a"); ok {
+			t.Error("閉じたチャンネルが、一覧に戻った")
+		}
+		c.Send(":Taro!~taro@client.test PART #a")
+
+		// 改めて参加したときは、退出しない
+		w.hub.Close(1, "")
+		go w.hub.Join(context.Background(), "main", "#a", "")
+		c.Expect("JOIN #a")
+		enter(c, "#a", "@Taro", "kuro")
+		c.Quiet(time.Minute)
+		if a := w.conv("main", "#a"); !a.Joined {
+			t.Errorf("参加し直した後: %+v", a)
+		}
+
+		// 返事が来る前に切れたら、つなぎ直したときは、設定ファイルのとおりに入る
+		c.Send(":Taro!~taro@client.test PART #a")
+		w.hub.Close(w.conv("main", "#a").ID, "")
+		c.Close()
+		c = w.connect("main")
+		c.Quiet(time.Minute)
+		if a := w.conv("main", "#a"); !a.Joined {
+			t.Errorf("つなぎ直した後: %+v", a)
+		}
+	})
+}
+
 // T63: 1 対 1 の会話。
 func TestQuery(t *testing.T) {
 	play(t, testConfig(networkConfig("main", "#a")), func(t *testing.T, w *world) {

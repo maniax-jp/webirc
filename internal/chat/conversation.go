@@ -18,6 +18,7 @@ type conversation struct {
 	joined   bool
 	entering bool   // 参加してから、参加者の一覧がそろうまでの間
 	leaving  bool   // 退出の操作をして、サーバの返事を待っている
+	unwanted bool   // 参加していない間に閉じた。待っていた参加の返事が後から来たら、すぐに退出する
 	problem  string // 参加できない理由
 
 	regain      *regain   // オペ権限を取り戻している途中
