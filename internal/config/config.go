@@ -238,6 +238,9 @@ var (
 
 const missingQuote = "空の項目があります。# で始まる名前は \"#名前\" のように引用符で囲んでください(囲まないと # から後がコメントになります)"
 
+// 名前の代わりに中身を書いてしまうこともあるので、書かれていた値は出さない。どこのことかは、行番号でわかる
+const missingEnv = "ここに書いた名前の環境変数がありません(%s)"
+
 func (v *checker) check(c *Config) {
 	v.checkWeb(&c.Web)
 
@@ -296,7 +299,7 @@ func (v *checker) checkWeb(w *Web) {
 	if w.PasswordHashEnv != "" {
 		hash, ok := v.getenv(w.PasswordHashEnv)
 		if !ok {
-			v.add("$.web.password_hash_env", "環境変数 %s がありません(パスワードのハッシュ)", w.PasswordHashEnv)
+			v.add("$.web.password_hash_env", missingEnv, "パスワードのハッシュ")
 			return
 		}
 		w.PasswordHash = strings.TrimSpace(hash)
@@ -351,7 +354,7 @@ func (v *checker) checkNetwork(path string, n *Network, nick string) {
 	if n.PasswordEnv != "" {
 		value, ok := v.getenv(n.PasswordEnv)
 		if !ok || value == "" {
-			v.add(path+".password_env", "環境変数 %s がありません(%s のサーバパスワード)", n.PasswordEnv, n.Name)
+			v.add(path+".password_env", missingEnv, n.Name+" のサーバパスワード")
 		} else if strings.ContainsAny(value, "\r\n\x00") {
 			v.add(path+".password_env", "環境変数 %s に改行が入っています", n.PasswordEnv)
 		}
@@ -365,14 +368,14 @@ func (v *checker) checkNetwork(path string, n *Network, nick string) {
 	seen := map[string]bool{}
 	for i, c := range n.Channels {
 		at := fmt.Sprintf("%s.channels[%d]", path, i)
-		name, key, _ := strings.Cut(c, " ")
+		name, key, _ := strings.Cut(c, " ") // キーは、誤りを知らせる文に出さない
 		switch {
 		case c == "":
 			v.add(at, "%s", missingQuote)
 		case !strings.ContainsAny(name[:1], "#&+!"):
-			v.add(at, "チャンネル名は # などの記号で始めてください: %s", c)
+			v.add(at, "チャンネル名は # などの記号で始めてください: %s", name)
 		case strings.ContainsAny(c, ",\r\n\x00\a") || strings.Contains(strings.TrimSpace(key), " "):
-			v.add(at, "チャンネル名に使えない文字があります: %q", c)
+			v.add(at, "チャンネル名かキーに、使えない文字があります: %q", name)
 		case seen[strings.ToLower(name)]:
 			v.add(at, "同じチャンネルが 2 回書かれています: %s", name)
 		}

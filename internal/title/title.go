@@ -78,6 +78,9 @@ func (f *Fetcher) Title(ctx context.Context, link string) (string, error) {
 	default:
 		title, err = f.page(ctx, link)
 	}
+	if e, ok := errors.AsType[*url.Error](err); ok {
+		err = e.Err // URL は発言の一部なので、記録に出ないようにする
+	}
 	return clean(title), err
 }
 

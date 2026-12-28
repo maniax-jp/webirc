@@ -131,7 +131,10 @@ func TestMistakes(t *testing.T) {
 		"同じチャンネル":          {base + "    channels:\n      - \"#Abc\"\n      - \"#abc\"\n", 10, "2 回"},
 		"チャンネル名のカンマ":       {base + "    channels: [\"#a,#b\"]\n", 8, "使えない文字"},
 		"送信の間隔":            {base + "    send_interval: -1\n", 8, "send_interval"},
-		"環境変数がない":          {base + "    password_env: NOT_SET\n", 8, "環境変数 NOT_SET がありません"},
+		"環境変数がない":          {base + "    password_env: NOT_SET\n", 8, "環境変数がありません(main のサーバパスワード)"},
+		"環境変数の名前の代わりに中身":   {base + "    password_env: my-secret-word\n", 8, "環境変数がありません"},
+		"# のない名前とキー":       {base + "    channels: [\"雑談 my-secret-word\"]\n", 8, "# などの記号で始めてください: 雑談"},
+		"キーの中の空白":          {base + "    channels: [\"#a my-secret-word b\"]\n", 8, "使えない文字があります: \"#a\""},
 		"知らないネットワークを除外":    {base + "auto:\n  title:\n    exclude: [\"#a@sub\"]\n", 10, "networks にない"},
 		"待ち時間が逆":           {base + "auto:\n  give_op_wait: [5, 2]\n", 9, "give_op_wait"},
 		"モードの形":            {base + "auto:\n  new_channel_mode: sn\n", 9, "new_channel_mode"},
@@ -158,7 +161,7 @@ func TestMistakes(t *testing.T) {
 				t.Errorf("got %d 行目「%s」, want %d 行目「…%s…」", p.Line, p.Message, c.line, c.want)
 			}
 			if strings.Contains(err.Error(), "my-secret-word") {
-				t.Error("パスワードがエラーに出ている")
+				t.Error("秘密の値がエラーに出ている")
 			}
 		})
 	}

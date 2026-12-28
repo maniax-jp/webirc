@@ -12,16 +12,20 @@ test('T36 サーバの内部を指す URL にはつながず、何も投稿し�
     'http://169.254.169.254/latest/meta-data/',
   ];
   kuro.lines.length = 0;
+  const start = new Date().toISOString();
   for (const url of inside) kuro.say('#雑談', url);
-  await expect(() => {
-    const log = docker('logs --since 1m', 'webirc2');
-    for (const url of inside) {
-      const line = log
-        .split('\n')
-        .find((l) => l.includes('タイトルを調べられない') && l.includes(`URL=${url} `));
-      expect(line, url).toContain('サーバの内部や LAN にはつながない');
-    }
-  }).toPass();
+  // URL は発言の一部なので、記録には、ホストの名前だけが出る
+  const failures = () =>
+    docker(`logs --since ${start}`, 'webirc2')
+      .split('\n')
+      .flatMap((l) => /msg=タイトルを調べられない (.*)$/.exec(l)?.[1] ?? []);
+  await expect.poll(() => failures().length).toBe(inside.length);
+  expect(failures().toSorted()).toEqual(
+    inside
+      .map((url) => `ホスト=${new URL(url).hostname} 理由=`)
+      .toSorted()
+      .map((line) => expect.stringMatching(new RegExp(`^${line}.*サーバの内部や LAN にはつながない"$`))),
+  );
   kuro.send('PING :end');
   await kuro.wait(/ PONG .*end/);
   expect(kuro.lines.filter((l) => / NOTICE #雑談 /.test(l))).toEqual([]);

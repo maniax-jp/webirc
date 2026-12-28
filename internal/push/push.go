@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -230,6 +231,9 @@ func (s *Sender) post(ctx context.Context, j job) result {
 	}
 	response, err := s.client.Do(request)
 	if err != nil {
+		if e, ok := errors.AsType[*url.Error](err); ok {
+			err = e.Err // 送り先の URL は、知られると困るので、理由に含めない
+		}
 		return result{reason: err.Error()}
 	}
 	defer response.Body.Close()

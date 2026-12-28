@@ -294,6 +294,8 @@ func TestGuard(t *testing.T) {
 			t.Errorf("%s: %q, %v", link, got, err)
 		} else if !errors.Is(err, errInside) && link != "http://2130706433/" { // これは、名前として調べる環境もある
 			t.Errorf("%s: %v", link, err)
+		} else if strings.Contains(err.Error(), link) { // 発言の一部なので、記録に出さない
+			t.Errorf("理由に URL が入っている: %v", err)
 		} else if took := time.Since(start); took > 5*time.Second {
 			t.Errorf("%s: つなごうとした(%v)", link, took)
 		}

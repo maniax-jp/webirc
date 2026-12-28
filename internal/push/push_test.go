@@ -311,9 +311,10 @@ func TestTest(t *testing.T) {
 		if p := phone.Open(t, (<-w.service.Requests).Body); p.Notification.Body != "届きます" || p.Notification.Navigate != app {
 			t.Errorf("内容: %+v", p)
 		}
-		for _, status = range []int{403, 503, 410} {
-			if _, ok := w.Test(t.Context(), w.session, n).(chat.Problem); !ok {
-				t.Errorf("%d のとき、理由を返さない", status)
+		for _, status = range []int{0, 403, 503, 410} { // 0 は、返事がない
+			err := w.Test(t.Context(), w.session, n)
+			if _, ok := err.(chat.Problem); !ok || strings.Contains(err.Error(), "push.apple.com") { // 送り先は、秘密にする
+				t.Errorf("%d のときの理由: %v", status, err)
 			}
 		}
 		if w.registered() != 0 {

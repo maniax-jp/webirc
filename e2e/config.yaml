@@ -10,10 +10,12 @@ user:
 networks:
   - name: main
     servers: ["irc:6667"]
+    password_env: IRC_PASSWORD
     send_interval: 0
-    channels: ["#雑談", "#合言葉 kagi"]
+    channels: ["#雑談", "#合言葉 himitsu-no-kagi"]
   - name: sub
     servers: ["irc:6667"]
+    password_env: IRC_PASSWORD
     send_interval: 0
     encoding: iso-2022-jp
     nick: "@NICK@2"

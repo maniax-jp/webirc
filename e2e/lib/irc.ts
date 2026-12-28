@@ -25,7 +25,7 @@ export class Irc {
   static async connect(nick: string): Promise<Irc> {
     const socket = net.connect(6667, 'irc');
     const irc = new Irc(nick, socket);
-    irc.send(`NICK ${nick}`, `USER ${nick} 0 * :${nick}`);
+    irc.send(`PASS ${process.env.IRC_PASSWORD}`, `NICK ${nick}`, `USER ${nick} 0 * :${nick}`);
     await irc.wait(/ (376|422) /);
     return irc;
   }

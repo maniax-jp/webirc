@@ -8,8 +8,9 @@ x-webirc: &webirc
     service: webirc
   image: ${WEBIRC_IMAGE:-webirc:dev}
   user: "${UID}:${GID}"
-  environment:
+  environment: &environment
     TZ: Asia/Tokyo
+    IRC_PASSWORD: himitsu-no-server
 
 services:
   irc:
@@ -35,8 +36,8 @@ services:
     group_add: ["${DOCKER_GID}"]
     ipc: host
     environment:
+      <<: *environment
       HOME: /tmp
-      TZ: Asia/Tokyo
       CI: ${CI:-}
       ALONE: ${ALONE:-}
       DENSE: ${DENSE:-}

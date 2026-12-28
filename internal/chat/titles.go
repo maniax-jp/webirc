@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,6 +50,15 @@ func findURLs(text string) []string {
 	return found
 }
 
+// hostOf は、記録に出してもよいところとして、URL のホストの名前だけを返す。
+func hostOf(link string) string {
+	u, err := url.Parse(link)
+	if err != nil {
+		return "(読めない URL)"
+	}
+	return u.Hostname()
+}
+
 // postTitles は、発言の中の URL のタイトルを裏で調べ、URL の順に投稿する。
 func (h *Hub) postTitles(c *conversation, text string) {
 	if h.title == nil || !h.cfg.Auto.Title.Enabled || !c.isChannel() || h.untitled(c) {
@@ -67,7 +77,7 @@ func (h *Hub) postTitles(c *conversation, text string) {
 		h.clients.Go(func() {
 			title, err := h.title(ctx, link)
 			if err != nil {
-				h.log.Info("タイトルを調べられない", "URL", link, "理由", err)
+				h.log.Info("タイトルを調べられない", "ホスト", hostOf(link), "理由", err)
 			}
 			titles[i] <- title
 		})
