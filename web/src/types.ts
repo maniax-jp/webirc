@@ -83,6 +83,14 @@ export interface State {
   device: number;
 }
 
+/** ログイン中の端末 */
+export interface Session {
+  id: number;
+  device: string;
+  created: number; // UNIX 時刻(ミリ秒)
+  used: number; // 最後に使った時刻
+}
+
 export interface Member {
   nick: string;
   symbols: string; // 権限の記号(例: @)

@@ -179,6 +179,13 @@ export const test = base.extend<Tools, Shared>({
         ...options,
       });
       contexts.push(context);
+      context.setDefaultTimeout(process.env.CI ? 40_000 : 8_000); // 押せないときに、テストの時間を使い切らない
+      if (process.env.DENSE) {
+        await context.addInitScript(() => {
+          if (location.protocol === 'https:')
+            localStorage[`webirc:${location.pathname}:look`] ??= '{"dense":true}';
+        });
+      }
       context.on('weberror', (e) => mistakes.push(String(e.error().stack ?? e.error())));
       context.on('console', (m) => {
         // 通信の失敗は、わざと起こすテストがある

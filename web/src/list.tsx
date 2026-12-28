@@ -6,7 +6,7 @@ import { nickColor, plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
 import { conversations, networks, settings, sorted, totals } from './store';
-import type { Conversation, Network, Source } from './types';
+import type { Conversation, Network, Settings, Source } from './types';
 import { Badge, Icon } from './ui';
 
 const command = /Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
@@ -40,35 +40,43 @@ export function List() {
     <nav class="list" aria-label="会話の一覧">
       <header class="list-head">
         <h1>チャンネル</h1>
-        <a class="icon find" href="#/search" aria-label="検索" aria-current={at('search')}>
-          <Icon name="search" />
-          <span class="text">検索・移動</span>
-          <kbd class="text">{command}</kbd>
-        </a>
-        <a class="icon narrow" href="#/join" aria-label="チャンネルに参加">
-          <Icon name="plus" size={24} />
-        </a>
-        <a class="icon narrow" href="#/settings" aria-label="設定">
-          <Icon name="settings" />
-        </a>
+        <div class="icons">
+          <a class="icon find" href="#/search" aria-label="検索" aria-current={at('search')}>
+            <Icon name="search" />
+            <span class="text">検索・移動</span>
+            <kbd class="text">{command}</kbd>
+          </a>
+          <a class="icon narrow" href="#/join" aria-label="チャンネルに参加">
+            <Icon name="plus" size={24} />
+          </a>
+          <a class="icon narrow" href="#/settings" aria-label="設定">
+            <Icon name="settings" />
+          </a>
+        </div>
+        <div class="quick">
+          <a href="#/keywords" aria-current={at('keywords')}>
+            キーワード
+            <Badge count={highlight} hit />
+          </a>
+          <a href="#/unread" aria-current={at('unread')}>
+            未読をまとめて
+            <Badge count={unread} />
+          </a>
+          <a class="broad" href="#/topics" aria-current={at('topics')}>
+            トピック
+          </a>
+        </div>
       </header>
-      <div class="quick">
-        <a href="#/keywords" aria-current={at('keywords')}>
-          キーワード
-          <Badge count={highlight} hit />
-        </a>
-        <a href="#/unread" aria-current={at('unread')}>
-          未読をまとめて
-          <Badge count={unread} />
-        </a>
-        <a class="broad" href="#/topics" aria-current={at('topics')}>
-          トピック
-        </a>
-      </div>
       {live.value &&
-        networks.value.map((n) => n.state !== 'connected' && <Trouble key={n.name} network={n} />)}
+        networks.value
+          .filter((n) => n.state !== 'connected')
+          .map((n) => (
+            <p key={n.name} class="notice">
+              {n.name} に<Waiting network={n} />
+            </p>
+          ))}
       <div class="tools">
-        <button type="button" onClick={toggleOrder}>
+        <button type="button" onClick={() => setOrder(settings.value.order === 'fixed' ? 'recent' : 'fixed')}>
           {settings.value.order === 'fixed' ? '固定の順' : '未読・新着順'}
         </button>
         <a href="#/topics">トピック一覧</a>
@@ -102,10 +110,10 @@ export function List() {
   );
 }
 
-function toggleOrder(): void {
-  const next = { ...settings.value, order: settings.value.order === 'fixed' ? 'recent' : 'fixed' } as const;
-  settings.value = next;
-  call('PUT', 'settings', next).catch(ignore); // 届かなければ、つなぎ直したときに元に戻る
+/** 一覧の並べ方を変える。すべての端末に効く */
+export function setOrder(order: Settings['order']): void {
+  settings.value = { ...settings.value, order };
+  call('PUT', 'settings', settings.value).catch(ignore); // 届かなければ、つなぎ直したときに元に戻る
 }
 
 /** 会話名の横に付ける説明。1 つ目のネットワークのチャンネルには付けない */
@@ -134,8 +142,8 @@ function Row({ conv: c, on }: { conv: Conversation; on: boolean }) {
   );
 }
 
-/** つながっていないネットワークを知らせる */
-function Trouble({ network: n }: { network: Network }) {
+/** つながっていない理由と、次につなぐまでの時間 */
+export function Waiting({ network: n }: { network: Network }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -143,9 +151,5 @@ function Trouble({ network: n }: { network: Network }) {
   }, []);
   const wait = n.state === 'waiting' && n.retryAt ? Math.max(Math.ceil((n.retryAt - now) / 1000), 0) : 0;
   const notes = [n.reason, wait && `${wait} 秒後に再試行`].filter(Boolean).join('、');
-  return (
-    <p class="notice">
-      {n.name} に再接続しています{notes && `(${notes})`}
-    </p>
-  );
+  return <>再接続しています{notes && `(${notes})`}</>;
 }

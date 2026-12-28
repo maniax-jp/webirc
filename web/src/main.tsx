@@ -1,5 +1,6 @@
 import './style.css';
 import './across.css';
+import './dense.css';
 import { render } from 'preact';
 import { App } from './app';
 import { recall, wide } from './device';

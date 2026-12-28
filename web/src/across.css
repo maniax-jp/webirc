@@ -122,6 +122,22 @@
   appearance: none;
   -webkit-appearance: none;
 }
+.search select {
+  padding-right: 30px;
+  text-overflow: ellipsis;
+  /* 右端の下向きの印。標準の見た目を消したので、自分で描く */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-sub) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--text-sub) 50%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.search ::-webkit-date-and-time-value {
+  text-align: left; /* iPhone では、中央に寄ってしまう */
+}
 .filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

@@ -2,6 +2,7 @@
 # 通しのテストを動かす。引数は playwright test に渡す(例: e2e/run.sh -g T54)。
 # KEEP=1 を付けると、終わった後も環境を残し、次はそのまま使う。
 # ALONE=1 を付けると、--project=alone のテストだけを動かせる。
+# DENSE=1 を付けると、画面を高密度の表示にして動かす(表示の設定そのものを確かめるテストは除く)。
 set -eu
 cd "$(dirname "$0")"
 UID="$(id -u)" GID="$(id -g)" DOCKER_GID="$(stat -c %g /var/run/docker.sock)" HOST_DIR="$PWD"
@@ -28,6 +29,7 @@ fi
 
 status=0
 compose --profile tests build -q tests
+[ -z "${DENSE:-}" ] || set -- "$@" --grep-invert 'T68|T69|T99'
 compose --profile tests run --rm tests npx playwright test "$@" || status=$?
 if [ -z "${KEEP:-}" ]; then
   [ "$status" = 0 ] || compose logs --no-color webirc webirc2 > results/webirc.log 2>&1

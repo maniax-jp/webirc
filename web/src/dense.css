@@ -1,0 +1,380 @@
+/* 高密度の表示: 余白と改行を詰める。発言の文字の大きさは変えない。HTML は標準と同じ */
+:root {
+  --hang: 37px; /* 折り返した行の字下げ。時刻の幅に合わせる */
+}
+.dense .m.hit + .cont {
+  padding-top: 0;
+}
+
+/* ---- 768 px より狭い画面 ---- */
+@media (max-width: 767.98px) {
+  .dense .list-head {
+    height: 44px;
+    padding: 0;
+  }
+  .dense .list-head h1 {
+    display: none;
+  }
+  .dense .list-head .icon {
+    width: 38px;
+  }
+  .dense .icons {
+    grid-area: 1 / 2;
+    padding-right: 4px;
+  }
+  .dense .quick {
+    grid-area: 1 / 1;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    gap: 6px;
+    padding: 0 0 0 10px;
+  }
+  .dense .quick a:not(.broad) {
+    height: 32px;
+    gap: 5px;
+    padding: 0 7px 0 9px;
+    border-radius: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .dense .badge {
+    min-width: 19px;
+    height: 19px;
+    padding: 0 5px;
+    font-size: 12px;
+  }
+  .dense .list .notice {
+    margin: 0;
+    padding: 3px 12px;
+    border-radius: 0;
+    font-size: 12.5px;
+  }
+  .dense .tools {
+    padding: 3px 12px;
+    font-size: 13px;
+  }
+  /* 1 つの会話を 1 行にする */
+  .dense .row {
+    grid-template-columns: fit-content(62%) minmax(0, 1fr) auto 27px;
+    column-gap: 8px;
+    align-items: baseline;
+    height: 38px;
+    padding: 0 10px 0 12px;
+    line-height: 37px;
+  }
+  .dense .row .name {
+    gap: 5px;
+  }
+  .dense .row .last {
+    grid-area: 1 / 2;
+    height: auto;
+    line-height: inherit;
+  }
+  .dense .row time {
+    grid-area: 1 / 3;
+    padding: 0;
+    font-size: 12px;
+  }
+  .dense .row .count {
+    grid-area: 1 / 4;
+    height: auto;
+    line-height: 1;
+  }
+
+  .dense .head {
+    grid-template-columns: auto fit-content(70%) minmax(0, 1fr) auto;
+  }
+  .dense .back {
+    height: 44px;
+    padding: 0 6px 0 4px;
+  }
+  .dense .title {
+    grid-area: 1 / 2;
+    padding: 0;
+    text-align: left;
+  }
+  .dense .title .sub {
+    display: none;
+  }
+  .dense .head .topic {
+    grid-area: 1 / 3;
+    padding: 1px 0 0 8px;
+    border: 0;
+    background: none;
+    font-size: 13px;
+  }
+  .dense .head .icon,
+  .dense .filter-button {
+    grid-area: 1 / 4;
+    height: 44px;
+    margin: 0;
+  }
+  .dense .head .icon {
+    width: 44px;
+  }
+  .dense .filter-button {
+    padding: 0 12px;
+  }
+
+  .dense .lines {
+    padding-bottom: 3px;
+  }
+  .dense .m {
+    display: block;
+    margin: 0;
+    padding: 0 10px 0 calc(10px + var(--hang));
+    text-indent: calc(-1 * var(--hang));
+    line-height: 21px;
+  }
+  .dense .m > time,
+  .dense .m > .who,
+  .dense .m > p {
+    display: inline;
+  }
+  .dense .m > time {
+    display: inline-block;
+    width: var(--hang);
+    text-indent: 0;
+    line-height: 1;
+  }
+  .dense .m > .who {
+    margin-right: 6px;
+    font-size: 14.5px;
+    line-height: 1;
+  }
+  .dense .m.cont > .who,
+  .dense .m.sys > .who {
+    display: none;
+  }
+  .dense .m .ask {
+    padding: 2px 0;
+    text-indent: 0;
+  }
+  .dense .day,
+  .dense .more {
+    padding: 0;
+    font-size: 12px;
+    line-height: 18px;
+  }
+  .dense .newline {
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .dense .offered {
+    gap: 6px;
+  }
+  .dense .offered button {
+    height: 30px;
+    padding: 0 11px;
+  }
+  .dense .compose {
+    gap: 4px 6px;
+    padding: 4px 8px;
+    padding-bottom: calc(4px + var(--home-space, env(safe-area-inset-bottom)));
+  }
+  .dense .compose .field {
+    min-height: 36px;
+    border-radius: 9px;
+  }
+  .dense .compose textarea {
+    padding: 5px 11px;
+  }
+  .dense .send {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  /* 時刻、会話、nick、発言を続けて出す */
+  .dense .result {
+    display: block;
+    padding: 3px 10px;
+    line-height: 21px;
+  }
+  .dense .result > time,
+  .dense .result > .from,
+  .dense .result > p {
+    display: inline;
+  }
+  .dense .result > time,
+  .dense .result > .from {
+    margin-right: 6px;
+  }
+  .dense .result > time {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  /* 長い会話名は折り返す。長い nick は、行の初めに送れるようにする */
+  .dense .result > .from {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dense .result > p::before {
+    content: "\200b";
+  }
+  .dense .unread section {
+    padding-bottom: 6px;
+  }
+  .dense .unread h2 {
+    padding: 2px 10px;
+    line-height: 22px;
+  }
+  .dense .search {
+    gap: 4px;
+    padding: 5px 10px;
+  }
+  .dense .search .field {
+    height: 36px;
+  }
+  .dense .jump {
+    min-height: 38px;
+    padding: 0 10px;
+  }
+}
+
+/* ---- 768 px から ---- */
+@media (min-width: 768px) {
+  .dense .columns {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+  .dense .list {
+    padding: 6px 6px 0;
+  }
+  .dense .icons {
+    padding: 0 0 5px;
+  }
+  .dense .find {
+    height: 28px;
+    padding: 0 8px;
+  }
+  .dense .quick {
+    padding: 0 0 4px;
+    margin: 0 0 4px;
+  }
+  .dense .quick a,
+  .dense .row,
+  .dense .list .add {
+    height: 24px;
+    padding: 0 6px 0 8px;
+  }
+  .dense .list .badge {
+    height: 17px;
+    min-width: 17px;
+    padding: 0 5px;
+  }
+  .dense .list .add {
+    margin-top: 9px;
+  }
+  .dense .list .add::before {
+    top: -5px;
+  }
+  .dense .foot {
+    padding: 3px 0 3px 8px;
+  }
+  .dense .foot small {
+    display: inline;
+    margin-left: 7px;
+  }
+  .dense .foot .icon {
+    height: 26px;
+  }
+
+  .dense .head {
+    gap: 10px;
+    height: 34px;
+    padding: 0 4px 0 12px;
+  }
+  .dense .title h1 {
+    font-size: 14.5px;
+  }
+
+  .dense .lines {
+    padding-bottom: 3px;
+  }
+  .dense .m {
+    grid-template-columns: 45px 108px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+    margin: 0;
+    padding: 0 12px 0 0;
+    line-height: 19px;
+  }
+  .dense .m time {
+    position: relative;
+    top: 1px;
+  }
+  .dense .m.cont time {
+    visibility: visible;
+  }
+  .dense .more {
+    padding: 2px 0;
+  }
+  .dense .day,
+  .dense .newline {
+    margin: 0 12px;
+    font-size: 12px;
+    line-height: 17px;
+  }
+
+  .dense .compose {
+    padding: 0 8px 8px;
+  }
+  .dense .compose .field {
+    min-height: 30px;
+    border-radius: 6px;
+  }
+  .dense .compose textarea {
+    padding: 3px 10px;
+  }
+
+  .dense .result {
+    grid-template-columns: 100px minmax(80px, 150px) minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 1px 12px 1px 0;
+    line-height: 19px;
+  }
+  .dense .unread section {
+    padding-bottom: 6px;
+  }
+  .dense .unread h2 {
+    padding: 2px 12px;
+  }
+  .dense .search {
+    gap: 5px;
+    padding: 6px 12px;
+  }
+  .dense .search .field {
+    height: 30px;
+  }
+  .dense .jump {
+    min-height: 26px;
+    padding: 0 12px;
+  }
+  .dense .page {
+    padding: 0 12px 12px;
+  }
+  .dense .page section {
+    padding: 8px 0;
+  }
+}
+
+/* ---- 1100 px から ---- */
+@media (min-width: 1100px) {
+  .dense .columns:has(.members) {
+    grid-template-columns: 240px minmax(0, 1fr) 150px;
+  }
+  .dense .members {
+    padding: 7px 8px 7px 12px;
+  }
+  .dense .members h2 {
+    margin-bottom: 1px;
+  }
+  .dense .members ul {
+    margin-bottom: 7px;
+  }
+  .dense .members li button {
+    height: 20px;
+  }
+}

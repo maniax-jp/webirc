@@ -140,7 +140,7 @@ test('T76 切れている間に送った発言は、消えずに残り、選ん�
   await send('取り消す');
   const rows = phone.locator('.pending');
   await expect(rows).toHaveCount(2);
-  await expect(rows.first().locator('p')).toHaveCSS('opacity', '0.55');
+  await expect(rows.first().locator('p')).toHaveCSS('color', 'rgb(95, 103, 113)'); // 薄い文字
   await phone.clock.runFor(25_000);
   await expect(phone.getByText(failed)).toHaveCount(0);
   await phone.clock.runFor(6_000);

@@ -1,8 +1,12 @@
 // 設定の画面
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { call, ignore, loggedOut } from './api';
+import { setOrder, Waiting } from './list';
+import { longTime } from './log';
+import { look, setLook } from './look';
 import * as push from './push';
 import * as store from './store';
+import type { Session } from './types';
 import { Head, useAction } from './ui';
 
 export function Settings() {
@@ -11,8 +15,11 @@ export function Settings() {
       <Head title="設定" />
       <div class="page">
         <Notifications />
-        <Keywords key={JSON.stringify(store.settings.value)} />
-        <Logout />
+        <Appearance />
+        <Keywords key={JSON.stringify([store.settings.value.keywords, store.settings.value.stopwords])} />
+        <Order />
+        <Connections />
+        <Devices />
       </div>
     </>
   );
@@ -60,6 +67,162 @@ function Notifications() {
   );
 }
 
+/** いくつかの中から 1 つを選ぶ。横に並べたボタンの形で出す */
+function Choice<T extends string>(props: {
+  label: string;
+  options: [T, string][];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset class="segments">
+      <legend>{props.label}</legend>
+      <div>
+        {props.options.map(([value, text]) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name={props.label}
+              checked={props.value === value}
+              onChange={() => props.onChange(value)}
+            />
+            <span>{text}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Appearance() {
+  const { theme, dense } = look.value;
+  return (
+    <section>
+      <h2>この端末の表示</h2>
+      <Choice
+        label="明るさ"
+        options={[
+          ['auto', '自動'],
+          ['light', 'ライト'],
+          ['dark', 'ダーク'],
+        ]}
+        value={theme}
+        onChange={(theme) => setLook({ theme })}
+      />
+      <Choice
+        label="密度"
+        options={[
+          ['standard', '標準'],
+          ['dense', '高密度'],
+        ]}
+        value={dense ? 'dense' : 'standard'}
+        onChange={(value) => setLook({ dense: value === 'dense' })}
+      />
+      <p class="note">高密度では、余白と改行を詰めて、1 画面に多くの発言を出します。</p>
+    </section>
+  );
+}
+
+function Order() {
+  return (
+    <section>
+      <h2>チャンネルの並び順</h2>
+      <Choice
+        label="並び順"
+        options={[
+          ['recent', '未読・新着順'],
+          ['fixed', '固定の順'],
+        ]}
+        value={store.settings.value.order}
+        onChange={setOrder}
+      />
+      <p class="note">すべての端末で同じになります。固定の順は、設定ファイルに書いた順です。</p>
+    </section>
+  );
+}
+
+function Connections() {
+  return (
+    <section>
+      <h2>接続の状況</h2>
+      <ul class="items">
+        {store.networks.value.map((n) => (
+          <li key={n.name}>
+            <div>
+              <b>{n.name}</b>
+              <p class="note">
+                {n.state === 'connected' ? (
+                  <>
+                    {n.server} に接続中 ・ nick は {n.nick}
+                  </>
+                ) : (
+                  <Waiting network={n} />
+                )}
+              </p>
+            </div>
+            {n.serverId && (
+              <a class="plain" href={`#/c/${n.serverId}`}>
+                お知らせ
+              </a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Devices() {
+  const { busy, note, run } = useAction();
+  const [list, setList] = useState<Session[]>([]);
+  const [current, setCurrent] = useState(0);
+  const load = async () => {
+    const got = await call<{ sessions: Session[]; current: number }>('GET', 'sessions');
+    setList(got.sessions);
+    setCurrent(got.current);
+  };
+  useEffect(() => {
+    run(load);
+  }, []);
+  const end = (id: number) =>
+    run(async () => {
+      await call('DELETE', `sessions/${id}`);
+      await load();
+    });
+  const logout = async () => {
+    if (push.status.value === 'on') await push.disable().catch(ignore);
+    await call('POST', 'logout');
+    loggedOut.value = true;
+  };
+  return (
+    <section>
+      <h2>ログイン中の端末</h2>
+      <ul class="items">
+        {list.map((s) => (
+          <li key={s.id}>
+            <div>
+              <b>{s.device}</b>
+              <p class="note">
+                {s.id === current ? 'この端末' : `最後に使ったのは ${longTime(s.used)}`} ・ ログインは{' '}
+                {longTime(s.created)}
+              </p>
+            </div>
+            {s.id !== current && (
+              <button type="button" class="plain danger" disabled={busy} onClick={() => end(s.id)}>
+                ログアウトさせる
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <button type="button" class="plain danger" disabled={busy} onClick={() => run(logout)}>
+        この端末からログアウト
+      </button>
+      {note && <p class="note">{note}</p>}
+    </section>
+  );
+}
+
 const toList = (text: string) => [...new Set(text.split('\n').map((l) => l.trim()))].filter(Boolean);
 
 function Keywords() {
@@ -103,24 +266,6 @@ function Keywords() {
         onClick={() => run(save)}
       >
         保存する
-      </button>
-      {note && <p class="note">{note}</p>}
-    </section>
-  );
-}
-
-function Logout() {
-  const { busy, note, run } = useAction();
-  const logout = async () => {
-    if (push.status.value === 'on') await push.disable().catch(ignore);
-    await call('POST', 'logout');
-    loggedOut.value = true;
-  };
-  return (
-    <section>
-      <h2>この端末</h2>
-      <button type="button" class="plain danger" disabled={busy} onClick={() => run(logout)}>
-        ログアウト
       </button>
       {note && <p class="note">{note}</p>}
     </section>

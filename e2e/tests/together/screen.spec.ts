@@ -11,7 +11,7 @@ const overflowing = (page: Page) =>
     for (const e of document.querySelectorAll<HTMLElement>('body *')) {
       const box = e.getBoundingClientRect();
       if (!box.width || getComputedStyle(e).visibility === 'hidden') continue;
-      const clipped = e.closest('.t, .topic, .last, .title h1, .who'); // 長いときに「…」で省く部品
+      const clipped = e.closest('.t, .topic, .last, .title h1, .who, .from'); // 長いときに「…」で省く部品
       if (!clipped && box.right > innerWidth + 0.5) found.push(`${e.className || e.tagName} ${box.right}`);
       const style = getComputedStyle(e);
       if (style.overflowY === 'auto' && e.scrollWidth > e.clientWidth) found.push(`${e.className} の中身`);
@@ -19,37 +19,58 @@ const overflowing = (page: Page) =>
     return found;
   });
 
-test('T52 画面の幅に合わせて列の数が変わり、横にはみ出さない', async ({ kuro, room, api, open }) => {
-  kuro.send(`TOPIC ${room.name} :${'長いトピック'.repeat(20)}`);
-  kuro.say(room.name, long, 'あ'.repeat(150), `たろう ${long}`);
-  kuro.send(`NICK ${kuro.nick}${'x'.repeat(31 - kuro.nick.length)}`);
-  kuro.say(room.name, 'nick が長い');
-  await arrived(api, room, 'nick が長い');
-  const page = await open('pc');
-  for (const [width, columns] of [
-    [320, 1],
-    [390, 1],
-    [430, 1],
-    [768, 2],
-    [1100, 3],
-    [1440, 3],
-  ] as const) {
-    await page.setViewportSize({ width, height: 700 });
-    await openRoom(page, room);
-    await expect(page.locator('.log').getByText('nick が長い')).toBeVisible();
-    await expect(page.locator('.list')).toHaveCount(columns >= 2 ? 1 : 0);
-    await expect(page.locator('.members')).toHaveCount(columns >= 3 ? 1 : 0);
-    expect(await overflowing(page), `幅 ${width} の会話`).toEqual([]);
-    await page.goto(`${site}#/c/${room.id}/info`);
-    await expect(page.getByRole('heading', { name: '通知' })).toBeVisible();
-    expect(await overflowing(page), `幅 ${width} の詳細`).toEqual([]);
-    if (columns === 1) {
-      await page.goto(`${site}#/`);
-      await expect(page.locator('.row', { hasText: room.name })).toBeVisible();
-      expect(await overflowing(page), `幅 ${width} の一覧`).toEqual([]);
+for (const density of ['標準', '高密度']) {
+  test(`T52 画面の幅に合わせて列の数が変わり、横にはみ出さない(${density})`, async ({
+    kuro,
+    room,
+    api,
+    open,
+  }) => {
+    kuro.send(`TOPIC ${room.name} :${'長いトピック'.repeat(20)}`);
+    kuro.say(room.name, long, 'あ'.repeat(150), `たろう ${long}`);
+    kuro.send(`NICK ${kuro.nick}${'x'.repeat(31 - kuro.nick.length)}`);
+    const page = await open('pc');
+    await page.goto(`${site}#/settings`);
+    await page.getByLabel(density).check();
+    for (const [width, columns] of [
+      [320, 1],
+      [390, 1],
+      [430, 1],
+      [768, 2],
+      [1100, 3],
+      [1440, 3],
+    ] as const) {
+      // 幅ごとに、未読を作っておく。会話を開いていると、すぐ既読になる
+      await page.goto(`${site}#/settings`);
+      const text = `nick が長い ${width}`;
+      kuro.say(room.name, text);
+      await arrived(api, room, text);
+      await page.setViewportSize({ width, height: 700 });
+      const visit = async (hash: string, text: string) => {
+        await page.goto(`${site}#/${hash}`);
+        await expect(page.locator('.main, .list').last().getByText(text).first()).toBeVisible();
+        expect(await overflowing(page), `幅 ${width} の #/${hash}`).toEqual([]);
+      };
+      await visit('unread', text);
+      await visit('keywords', long);
+      await visit('topics', '長いトピック');
+      await visit('search', '空白で区切ると');
+      await page.getByLabel('探す語句').fill('example.com');
+      await expect(page.locator('.result').first()).toBeVisible();
+      expect(await overflowing(page), `幅 ${width} の検索の結果`).toEqual([]);
+      await page.getByLabel('探す語句').fill('');
+      await visit('join', '参加する');
+      await visit('settings', 'この端末からログアウト');
+      await visit(`c/${room.id}/info`, '通知');
+      if (columns === 1) await visit('', room.name);
+      await openRoom(page, room);
+      await expect(page.locator('.log').getByText(text)).toBeVisible();
+      await expect(page.locator('.list')).toHaveCount(columns >= 2 ? 1 : 0);
+      await expect(page.locator('.members')).toHaveCount(columns >= 3 ? 1 : 0);
+      expect(await overflowing(page), `幅 ${width} の会話`).toEqual([]);
     }
-  }
-});
+  });
+}
 
 test('T98 HTML を含む文は、文字のまま表示し、実行しない', async ({ kuro, room, api, phone, pc }) => {
   const attack = '<img/src=x/onerror=window.hacked=1><script>window.hacked=1</script>';

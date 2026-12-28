@@ -3,7 +3,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { call, live, reasonOf } from './api';
 import { Feed, FoundList, From } from './found';
-import { arrange, longTime } from './log';
+import { arrange, dayText, longTime } from './log';
 import { Row } from './logview';
 import * as store from './store';
 import type { Message } from './types';
@@ -102,7 +102,7 @@ export function Unread() {
               <Badge count={conv.unread} hit={conv.highlight > 0} />
             </h2>
             {older && <p class="more">これより前の未読は、会話を開いて読んでください</p>}
-            {arrange(messages, null).map((i) =>
+            {arrange(messages, null).map((i, at) =>
               i.type === 'message' ? (
                 <Row
                   key={i.key}
@@ -111,7 +111,7 @@ export function Unread() {
                   words={store.settings.value.keywords}
                   link={`#/c/${conv.id}/${i.message.id}`}
                 />
-              ) : i.type === 'day' ? (
+              ) : i.type === 'day' && (at > 0 || i.text !== dayText(Date.now())) ? (
                 <div key={i.key} class="day">
                   {i.text}
                 </div>

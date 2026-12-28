@@ -89,7 +89,7 @@ export function clock(time: number): string {
 
 const week = ['日', '月', '火', '水', '木', '金', '土'];
 
-function dayText(time: number): string {
+export function dayText(time: number): string {
   const d = new Date(time);
   const year = d.getFullYear() === new Date().getFullYear() ? '' : `${d.getFullYear()}年`;
   return `${year}${d.getMonth() + 1}月${d.getDate()}日(${week[d.getDay()]})`;

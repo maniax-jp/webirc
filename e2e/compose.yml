@@ -39,6 +39,7 @@ services:
       TZ: Asia/Tokyo
       CI: ${CI:-}
       ALONE: ${ALONE:-}
+      DENSE: ${DENSE:-}
       # テストの中から、この compose.yml でコンテナを作り直すために渡す
       HOST_DIR: ${HOST_DIR:-}
       UID: ${UID}

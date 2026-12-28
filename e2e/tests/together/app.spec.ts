@@ -71,7 +71,7 @@ test('T99 ログアウトすると、端末に保存した発言が消える', a
   expect(await kept(page.context(), site)).toContain('書きかけの秘密');
 
   await page.goto(`${site}#/settings`);
-  await page.getByRole('button', { name: 'ログアウト' }).click();
+  await page.getByRole('button', { name: 'この端末からログアウト' }).click();
   await expect(page.getByLabel('パスワード')).toBeVisible();
   await expect.poll(() => kept(page.context(), site)).toBe('[[],[]]');
   // 開き直しても、ログインの画面になる
@@ -92,7 +92,7 @@ test('T104 同じドメインの 2 つは、別々にログインでき、互い
   await expect(two.locator('.foot b')).toHaveText('Jiro');
   await expect.poll(() => kept(two.context(), otherSite)).toContain('Jiro');
   await two.goto(`${otherSite}#/settings`);
-  await two.getByRole('button', { name: 'ログアウト' }).click();
+  await two.getByRole('button', { name: 'この端末からログアウト' }).click();
   await expect(two.getByLabel('パスワード')).toBeVisible();
   await one.reload();
   await expect(one.locator('.foot b')).toHaveText('Taro');
