@@ -10,11 +10,19 @@ import { Info, Members } from './members';
 import { type Route, route } from './router';
 import { Search } from './search';
 import { Settings } from './settings';
-import { alerts, conversations } from './store';
+import { alerts, conversations, ready } from './store';
 import { lost } from './stream';
 
 export function App() {
   if (loggedOut.value) return <Login />;
+  // 端末に何も残っていなければ、次はログインの画面かもしれない。わかるまで、一覧の枠は出さない
+  if (!ready.value) {
+    return (
+      <div class="app">
+        <p class="empty">{lost.value ? 'サーバにつながりません' : '読み込んでいます…'}</p>
+      </div>
+    );
+  }
   const r = route.value;
   const conv = r.page === 'conv' ? conversations.value.get(r.id) : undefined;
   return (

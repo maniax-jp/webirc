@@ -88,7 +88,18 @@ test('T99 ログアウトすると、端末に保存した発言が消える', a
       return request;
     };
   });
+  // 一度でも出た画面を覚えておく
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const seen = document.documentElement.dataset;
+      if (document.querySelector('.list')) seen.list = 'yes';
+      if (document.body?.textContent?.includes('読み込んでいます')) seen.waiting = 'yes';
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto(site);
+  await expect(page.getByLabel('パスワード')).toBeVisible();
+  // ログインしているかがわかるまで、使えない一覧を見せない
+  expect(await page.evaluate(() => ({ ...document.documentElement.dataset }))).toEqual({ waiting: 'yes' });
   await page.getByLabel('パスワード').fill('まちがい');
   await page.getByRole('button', { name: 'ログイン' }).click();
   await expect(page.locator('.notice')).toHaveText('パスワードが違います');

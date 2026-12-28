@@ -1,8 +1,10 @@
 // 端末ごとの見た目: 明るさと密度
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Locator, type Page } from '@playwright/test';
 import { arrived, expect, openRoom, said, site, test, unique } from '../../lib/site.ts';
 
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+/** 欄の下に隠れている高さ */
+const hiddenBelow = (field: Locator) => field.evaluate((f) => f.scrollHeight - f.clientHeight - f.scrollTop);
 const white = 'rgb(255, 255, 255)';
 const black = 'rgb(21, 23, 26)';
 
@@ -295,8 +297,27 @@ test('T118 画面の倍率がいくつでも、入力欄のスクロールバー
     }
     await field.fill(Array(9).fill('行').join('\n'));
     expect(await bar(), `${scale} 倍、9 行`).toBeGreaterThan(0);
+    expect(await hiddenBelow(field), `${scale} 倍、最後の行の下`).toBeLessThan(1);
     await browser.close();
   }
+});
+
+test('T118 iPhone で長い文を打つと、打っている行と、その下の余白が見えている', async ({ room, phone }) => {
+  await openRoom(phone, room);
+  const field = phone.locator('.compose textarea');
+  await field.tap();
+  for (let line = 1; line <= 9; line++) {
+    await phone.keyboard.type(`${line} 行目`);
+    expect(await hiddenBelow(field), `${line} 行目`).toBeLessThan(1);
+    await phone.keyboard.press('Enter');
+  }
+  // 前の行を直している間は、そこから動かさない
+  await field.evaluate((f: HTMLTextAreaElement) => {
+    f.setSelectionRange(0, 0);
+    f.scrollTop = 0;
+  });
+  await phone.keyboard.type('あ');
+  expect(await field.evaluate((f) => f.scrollTop)).toBe(0);
 });
 
 test('T69 高密度は、その端末だけに効き、どの操作もできる', async ({ kuro, room, api, phone, pc }) => {

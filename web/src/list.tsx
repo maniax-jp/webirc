@@ -92,7 +92,7 @@ export function List() {
         {rows.value.map((c) => (
           <Row key={c.id} conv={c} on={c.id === openConv.value} />
         ))}
-        {!rows.value.length && <p class="empty">{live.value ? '会話がありません' : '読み込んでいます…'}</p>}
+        {!rows.value.length && <p class="empty">会話がありません</p>}
         <a class="add broad" href="#/join" aria-current={at('join')}>
           + チャンネルに参加
         </a>

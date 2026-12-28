@@ -602,6 +602,7 @@ time,
   line-height: inherit;
   resize: none;
   outline: 0;
+  -webkit-tap-highlight-color: transparent; /* 触れると欄が上へ動くので、元の位置に灰色の四角が残って見える */
 }
 .compose small {
   flex: none;

@@ -58,7 +58,10 @@ export function Compose({ conv }: { conv: Conversation }) {
     f.style.overflowY = 'hidden';
     f.style.height = 'auto';
     f.style.height = `${f.scrollHeight}px`;
-    if (f.scrollHeight > f.clientHeight + 1) f.style.overflowY = 'auto';
+    if (f.scrollHeight <= f.clientHeight + 1) return;
+    f.style.overflowY = 'auto';
+    // 最後の行を打っている間は、その下の余白まで見せる。ブラウザに任せると、枠の線に接するほど近くなる
+    if (f.selectionEnd === f.value.length) f.scrollTop = f.scrollHeight;
   }, [text]);
 
   /** start から end までを nick に置き換え、その後ろにカーソルを置く。その位置を返す */

@@ -66,6 +66,9 @@ export const logOf = (id: number) => slot<Log | null>(logs, id, null);
 export const repliesOf = (id: number) => slot<Reply[]>(replies, id, []);
 export const membersOf = (id: number) => slot<Member[] | null>(members, id, null);
 
+/** 前回の内容か、サーバの返事を受け取って、出せるものがある */
+export const ready = signal(false);
+
 let lastId = 0; // ここまでの発言は、読み込んである範囲に、抜けなく入っている
 let newestId = 0; // サーバにある、最後の発言の番号
 let renumbered = 0; // 発言の番号が変わった時刻
@@ -92,6 +95,7 @@ export function applyState(s: State): void {
     renumbered = s.renumbered;
     // 参加者は、必要になったら読み直す
     for (const [id, m] of members) if (m.value) refreshMembers(id);
+    ready.value = true;
   });
   changed(0);
 }
@@ -360,5 +364,6 @@ export function restore(saved: Saved): void {
     lastId = saved.state.lastId;
     renumbered = saved.state.renumbered ?? 0; // 前の版が残したものには、入っていない
     for (const [id, log] of saved.logs) logOf(id).value = log;
+    ready.value = true;
   });
 }
