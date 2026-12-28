@@ -156,7 +156,14 @@ func Load(path string) (*Config, error) {
 }
 
 // Parse は、設定ファイルの内容を読み取って検査する。getenv は環境変数を調べる関数。
-func Parse(src []byte, getenv func(string) (string, bool)) (*Config, error) {
+func Parse(src []byte, getenv func(string) (string, bool)) (parsed *Config, err error) {
+	defer func() {
+		// 使っているライブラリは、書き方によっては異常終了する(値の代わりに「!」で始まる語だけを書いたときなど)。
+		// 動いたまま読み直すこともあるので、ふつうの間違いとして扱う
+		if recover() != nil {
+			parsed, err = nil, Errors{{Line: 1, Message: "読み取れない書き方があります。書き方を見直してください"}}
+		}
+	}()
 	c := defaults()
 	file, err := decode(src, &c)
 	if err != nil {
@@ -174,15 +181,9 @@ func Parse(src []byte, getenv func(string) (string, bool)) (*Config, error) {
 	return &c, nil
 }
 
-// decode は、YAML を読む。使っているライブラリは、書き方によっては異常終了する(値の代わりに「!」で始まる語だけを
-// 書いたときなど)。動いたまま読み直すこともあるので、ふつうの間違いとして扱う。
-func decode(src []byte, c *Config) (file *ast.File, err error) {
-	defer func() {
-		if recover() != nil {
-			err = errors.New("書き方を見直してください")
-		}
-	}()
-	err = yaml.NewDecoder(bytes.NewReader(src), yaml.Strict()).Decode(c)
+// decode は、YAML を読む。
+func decode(src []byte, c *Config) (*ast.File, error) {
+	err := yaml.NewDecoder(bytes.NewReader(src), yaml.Strict()).Decode(c)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
@@ -383,6 +384,8 @@ func (v *checker) checkNetwork(path string, n *Network, nick string) {
 		switch {
 		case c == "":
 			v.add(at, "%s", missingQuote)
+		case name == "":
+			v.add(at, "チャンネル名の前に空白があります")
 		case !strings.ContainsAny(name[:1], "#&+!"):
 			v.add(at, "チャンネル名は # などの記号で始めてください: %s", name)
 		case strings.ContainsAny(c, ",\r\n\x00\a") || strings.Contains(strings.TrimSpace(key), " "):
