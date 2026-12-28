@@ -1,0 +1,48 @@
+# webirc の設定の見本。config/config.yaml として置く。
+# 変えたあとは SIGHUP で反映する: docker compose kill -s SIGHUP webirc
+#
+# # で始まる名前は、必ず引用符で囲む。囲まないと、# から後がコメントとして消える。
+
+web:
+  listen: ":8080"
+  base_path: /webirc/             # 公開するパス。nginx の location と合わせる
+  app_name: webirc                # 2 つ動かすときは、名前を変えて見分ける
+  password_hash: "argon2id:ここに貼り付ける"   # docker compose run --rm webirc hash-password で作る
+  # password_hash_env: WEBIRC_PASSWORD_HASH    # 環境変数で渡すときは、上の行の代わりに書く
+
+user:
+  nick: Taro
+  user: taro
+  name: たろう
+
+networks:
+  - name: main
+    servers:                      # 上から順に試す
+      - "irc1.example.com:6667"
+      - "irc2.example.com:6667"
+    channels:
+      - "#雑談"
+      - "#合言葉のある部屋 aikotoba"   # チャンネルのキーは、名前の後に空白を入れて書く
+
+  - name: sub
+    servers: ["irc.example.net:6697"]
+    encoding: iso-2022-jp         # 省くと utf-8
+    tls: true
+    # tls_verify: false           # 自己署名の証明書を使うサーバにつなぐとき
+    # nick: Taro2                 # このネットワークだけ nick を変えるとき
+    # password_env: SUB_PASSWORD  # サーバパスワードを入れた環境変数の名前
+    channels:
+      - "#予備の部屋"
+
+auto:
+  new_channel_mode: "+sn"         # 新しく作ったチャンネルに付けるモード。"" にすると何もしない
+  give_op: true                   # 入ってきた人にオペ権限を渡す
+  give_op_wait: [2, 5]            # 渡すまでに待つ秒数(短いほう、長いほう)
+  regain_op: true                 # 権限のないまま一人になったら、入り直して取り戻す
+  title:
+    enabled: true                 # 発言の中の URL のタイトルを投稿する
+    exclude:                      # 投稿しないチャンネル
+      - "#予備の部屋@sub"
+
+log:
+  text: true                      # 日別のテキストログを書き出す
