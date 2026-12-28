@@ -92,6 +92,14 @@ func (f *features) splitSymbols(name string) (symbols, nick string) {
 	return name[:n], name[n:]
 }
 
+// withoutStatus は、「@#a」(#a で権限を持つ人だけへの発言)を「#a」にする。ほかの宛先は変えない。
+func (f *features) withoutStatus(target string) string {
+	if symbols, rest := f.splitSymbols(target); symbols != "" && f.isChannel(rest) {
+		return rest
+	}
+	return target
+}
+
 // sortSymbols は、記号を強い順に並べ、add を足して remove を除く。
 func (f *features) sortSymbols(symbols string, add, remove byte) string {
 	var b strings.Builder

@@ -18,6 +18,7 @@ import { Line } from './line.ts';
 export { expect };
 
 export const site = 'https://web/webirc/';
+export const otherSite = 'https://web/webirc2/';
 export const password = 'tameshi-no-kagi';
 
 const { defaultBrowserType: _, ...iphone } = devices['iPhone 15'] as (typeof devices)[string];
@@ -31,11 +32,25 @@ export function docker(command: string, ...services: string[]): string {
   return execFileSync('docker', [...command.split(' '), ...names], { encoding: 'utf8' });
 }
 
+/** この環境の docker compose を実行する。失敗したら、出力を付けて投げる */
+export function compose(args: string[], env: Record<string, string> = {}): string {
+  const where = [
+    '--progress',
+    'quiet',
+    '--project-directory',
+    process.env.HOST_DIR as string,
+    '-f',
+    'compose.yml',
+  ];
+  return execFileSync('docker', ['compose', ...where, ...args], {
+    env: { ...process.env, ...env },
+    encoding: 'utf8',
+  });
+}
+
 /** コンテナを捨てて作り直し、動き出すまで待つ。データは残る */
 export function recreate(service: string, env: Record<string, string> = {}): void {
-  const args = ['compose', '--progress', 'quiet', '--project-directory', process.env.HOST_DIR as string];
-  args.push('-f', 'compose.yml', 'up', '-d', '--wait', '--force-recreate', '--no-deps', service);
-  execFileSync('docker', args, { env: { ...process.env, ...env } });
+  compose(['up', '-d', '--wait', '--force-recreate', '--no-deps', service], env);
 }
 
 /** webirc の API を直接呼ぶ */
@@ -82,6 +97,7 @@ export interface Room {
 
 interface Tools {
   api: Api;
+  second: Api; // 2 つめの webirc
   kuro: Irc; // 会話の相手
   room: Room; // webirc と kuro だけがいるチャンネル
   phone: Page; // iPhone(WebKit)
@@ -133,6 +149,13 @@ export const test = base.extend<Tools, Shared>({
     const kuro = await Irc.connect(unique('kuro'));
     await use(kuro);
     kuro.close();
+  },
+  second: async ({ playwright }, use) => {
+    const request = await playwright.request.newContext({ ignoreHTTPSErrors: true });
+    const second = new Api(request, otherSite);
+    await second.call('POST', 'login', { password });
+    await use(second);
+    await request.dispose();
   },
   room: async ({ api, kuro }, use) => {
     const name = unique('#t');

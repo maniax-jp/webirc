@@ -18,6 +18,7 @@ import (
 	"github.com/maniax-jp/webirc/internal/config"
 	"github.com/maniax-jp/webirc/internal/irc"
 	"github.com/maniax-jp/webirc/internal/store"
+	"github.com/maniax-jp/webirc/internal/textlog"
 )
 
 // Options は、Hub の作り方。
@@ -28,6 +29,7 @@ type Options struct {
 	Logger  *slog.Logger
 	Dial    func(ctx context.Context, network, address string) (net.Conn, error) // 省くと普通につなぐ
 	Title   func(ctx context.Context, url string) (string, error)                // ページのタイトルを調べる。省くと投稿しない
+	Text    *textlog.Log                                                         // 日別のテキストログ。省くと書かない
 }
 
 // Hub は、すべての会話の状態を持つ。
@@ -37,6 +39,7 @@ type Hub struct {
 	version string
 	dial    func(ctx context.Context, network, address string) (net.Conn, error)
 	title   func(ctx context.Context, url string) (string, error)
+	text    *textlog.Log
 
 	onNotify func(Notification)
 
@@ -55,6 +58,8 @@ type Hub struct {
 	sends    map[string]*send // 送っている途中の発言。画面が付けた識別子で引く
 	titles   int              // 調べている途中か、投稿を待っているタイトルの数
 	notices  int              // 自動処理で送った文の数。送るときの識別子に使う
+
+	textFailed map[string]bool // テキストログを書けなかったところ
 }
 
 // recentSpeech は、起動したときに、最近話した人を調べる発言の数。
@@ -69,9 +74,10 @@ func New(o Options) (*Hub, error) {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	h := &Hub{
-		store: o.Store, log: o.Logger, version: o.Version, dial: o.Dial, title: o.Title,
+		store: o.Store, log: o.Logger, version: o.Version, dial: o.Dial, title: o.Title, text: o.Text,
 		actions: mailbox{ready: make(chan struct{}, 1)}, closed: make(chan struct{}),
 		cfg: o.Config, convs: map[int64]*conversation{}, subs: map[*Subscription]bool{}, sends: map[string]*send{},
+		textFailed: map[string]bool{},
 	}
 	h.working, h.stop = context.WithCancel(context.Background())
 	if err := h.settings.load(h.store); err != nil {

@@ -15,6 +15,8 @@ const usage = `使い方: webirc [-config ファイル] [-data フォルダ] [�
 命令(省くと、サーバとして動く):
   hash-password   ログイン用パスワードのハッシュを作る(設定ファイルの web.password_hash に書く)
   healthcheck     動いているサーバが正常かを調べる
+  import フォルダ tiarra のログを取り込む(サーバを止めてから使う)
+  backup ファイル データベースの写しを作る(サーバが動いていてもよい)
   version         版を表示する
 `
 
@@ -31,6 +33,10 @@ func main() {
 		err = hashPassword()
 	case "healthcheck":
 		err = healthcheck(*configPath)
+	case "import":
+		err = importLogs(*configPath, *dataDir, flag.Args()[1:])
+	case "backup":
+		err = backup(*dataDir, flag.Args()[1:])
 	case "version":
 		fmt.Println(version)
 	default:

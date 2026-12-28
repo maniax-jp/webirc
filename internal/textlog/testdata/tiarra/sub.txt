@@ -1,0 +1,52 @@
+19:03:45.761 -- æŽ¥ç¶š
+19:03:45.764 >> NICK Taro
+19:03:45.764 >> USER Taro 0 * $B$?$m$&(B
+19:03:45.764 << :irc.test.local 001 Taro :Welcome to the Internet Relay Network Taro!~Taro@172.19.0.4
+19:03:45.764 << :irc.test.local 002 Taro :Your host is irc.test.local, running version ngircd-27 (x86_64/alpine/linux-musl)
+19:03:45.764 << :irc.test.local 003 Taro :This server has been started Mon Dec 28 2026 at 10:03:43 (UTC)
+19:03:45.765 << :irc.test.local 004 Taro irc.test.local ngircd-27 abBcCFiIoqrRswx abehiIklmMnoOPqQrRstvVz
+19:03:45.765 << :irc.test.local 005 Taro RFC2812 IRCD=ngIRCd CHARSET=UTF-8 CASEMAPPING=ascii PREFIX=(qaohv)~&@%+ CHANTYPES=#&+ CHANMODES=beI,k,l,imMnOPQRstVz CHANLIMIT=#&+:100 :are supported on this server
+19:03:45.765 << :irc.test.local 005 Taro CHANNELLEN=50 NICKLEN=31 TOPICLEN=490 AWAYLEN=127 KICKLEN=400 MODES=5 MAXLIST=beI:50 EXCEPTS=e INVEX=I PENALTY FNC :are supported on this server
+19:03:45.765 << :irc.test.local 251 Taro :There are 2 users and 0 services on 1 servers
+19:03:45.765 << :irc.test.local 254 Taro 2 :channels formed
+19:03:45.765 << :irc.test.local 255 Taro :I have 2 users, 0 services and 0 servers
+19:03:45.765 << :irc.test.local 265 Taro 2 2 :Current local users: 2, Max: 2
+19:03:45.765 << :irc.test.local 266 Taro 2 2 :Current global users: 2, Max: 2
+19:03:45.765 << :irc.test.local 250 Taro :Highest connection count: 2 (2 connections received)
+19:03:45.765 << :irc.test.local 375 Taro :- irc.test.local message of the day
+19:03:45.765 << :irc.test.local 372 Taro :- test
+19:03:45.765 << :irc.test.local 376 Taro :End of MOTD command
+19:03:46.011 >> JOIN #$BHrFq=j(B :
+19:03:46.012 << :Taro!~Taro@172.19.0.4 JOIN :#$BHrFq=j(B
+19:03:46.012 << :irc.test.local 353 Taro = #$BHrFq=j(B :Taro @rin
+19:03:46.012 << :irc.test.local 366 Taro #$BHrFq=j(B :End of NAMES list
+19:03:56.698 >> NICK Taro2
+19:03:56.699 << :Taro!~Taro@172.19.0.4 NICK :Taro2
+19:03:57.006 >> NICK Taro
+19:03:57.006 << :Taro2!~Taro@172.19.0.4 NICK :Taro
+19:04:00.006 << :rin!~rin@172.19.0.4 PRIVMSG Taro :$BJL$N%M%C%H%o!<%/$+$i(B
+19:04:00.238 >> PRIVMSG rin $BJL$N%M%C%H%o!<%/$X(B
+19:04:00.467 << :rin!~rin@172.19.0.4 PRIVMSG #$BHrFq=j(B :$BHrFq>l=j$NH/8@(B (I123(B $B-!(B $B|b(B
+19:04:00.699 >> PRIVMSG #$BHrFq=j(B :$BAw$l$kJ8;z(B (J±²³(B $B-!(B ûü
+19:04:01.007 >> PRIVMSG #$BHrFq=j(B :$B;w$?J8;z(B $B!A!]!=(B $B$*$o$j(B
+19:04:01.237 << :rin!~rin@172.19.0.4 TOPIC #$BHrFq=j(B :$BHrFq>l=j$N%H%T%C%/(B
+19:04:01.467 << :rin!~rin@172.19.0.4 PART #$BHrFq=j(B :$B$^$?$M(B
+19:04:01.469 >> MODE #$BHrFq=j(B
+19:04:01.469 >> MODE #$BHrFq=j(B +e
+19:04:01.469 >> MODE #$BHrFq=j(B +b
+19:04:01.469 >> MODE #$BHrFq=j(B +I
+19:04:01.469 << :irc.test.local 324 Taro #$BHrFq=j(B +
+19:04:01.469 << :irc.test.local 329 Taro #$BHrFq=j(B 1798452225
+19:04:01.510 << :irc.test.local 349 Taro #$BHrFq=j(B :End of channel exception list
+19:04:01.510 << :irc.test.local 368 Taro #$BHrFq=j(B :End of channel ban list
+19:04:01.510 << :irc.test.local 347 Taro #$BHrFq=j(B :End of channel invite list
+19:04:01.512 >> PART #$BHrFq=j(B
+19:04:01.512 >> JOIN #$BHrFq=j(B
+19:04:01.512 << :Taro!~Taro@172.19.0.4 PART #$BHrFq=j(B :
+19:04:01.512 << :Taro!~Taro@172.19.0.4 JOIN :#$BHrFq=j(B
+19:04:01.512 << :irc.test.local 353 Taro = #$BHrFq=j(B :@Taro
+19:04:01.512 << :irc.test.local 366 Taro #$BHrFq=j(B :End of NAMES list
+19:04:01.698 << :rin!~rin@172.19.0.4 JOIN :#$BHrFq=j(B
+19:04:02.002 >> TOPIC #$BHrFq=j(B $BHrFq>l=j$N%H%T%C%/(B
+19:04:02.002 << :Taro!~Taro@172.19.0.4 TOPIC #$BHrFq=j(B :$BHrFq>l=j$N%H%T%C%/(B
+19:04:02.005 << :rin!~rin@172.19.0.4 NICK :rin_

@@ -95,13 +95,17 @@ func readMessages(rows *sql.Rows, err error) ([]Message, error) {
 
 // AddMessage は、発言を保存し、番号を m.ID に入れる。同時に 1 か所からだけ呼ぶ。
 func (s *Store) AddMessage(m *Message) error {
-	_, err := s.insert.Exec(s.nextID, m.Conv, m.Time, m.Kind, m.Nick, m.Target, m.Body, searchText(m.Body), m.Self, m.Highlight, m.ClientID)
-	if err != nil {
+	m.ID = s.nextID
+	if err := addMessage(s.insert, m); err != nil {
 		return err
 	}
-	m.ID = s.nextID
 	s.nextID++
 	return nil
+}
+
+func addMessage(insert *sql.Stmt, m *Message) error {
+	_, err := insert.Exec(m.ID, m.Conv, m.Time, m.Kind, m.Nick, m.Target, m.Body, searchText(m.Body), m.Self, m.Highlight, m.ClientID)
+	return err
 }
 
 // LastID は、最後に保存した発言の番号を返す。

@@ -1,0 +1,217 @@
+19:03:45.759 -- 接続
+19:03:45.764 >> NICK Taro
+19:03:45.764 >> USER Taro 0 * たろう
+19:03:45.764 << :irc.test.local 001 Taro :Welcome to the Internet Relay Network Taro!~Taro@172.19.0.4
+19:03:45.764 << :irc.test.local 002 Taro :Your host is irc.test.local, running version ngircd-27 (x86_64/alpine/linux-musl)
+19:03:45.764 << :irc.test.local 003 Taro :This server has been started Mon Dec 28 2026 at 10:03:43 (UTC)
+19:03:45.764 << :irc.test.local 004 Taro irc.test.local ngircd-27 abBcCFiIoqrRswx abehiIklmMnoOPqQrRstvVz
+19:03:45.764 << :irc.test.local 005 Taro RFC2812 IRCD=ngIRCd CHARSET=UTF-8 CASEMAPPING=ascii PREFIX=(qaohv)~&@%+ CHANTYPES=#&+ CHANMODES=beI,k,l,imMnOPQRstVz CHANLIMIT=#&+:100 :are supported on this server
+19:03:45.764 << :irc.test.local 005 Taro CHANNELLEN=50 NICKLEN=31 TOPICLEN=490 AWAYLEN=127 KICKLEN=400 MODES=5 MAXLIST=beI:50 EXCEPTS=e INVEX=I PENALTY FNC :are supported on this server
+19:03:45.764 << :irc.test.local 251 Taro :There are 2 users and 0 services on 1 servers
+19:03:45.764 << :irc.test.local 254 Taro 2 :channels formed
+19:03:45.764 << :irc.test.local 255 Taro :I have 2 users, 0 services and 0 servers
+19:03:45.764 << :irc.test.local 265 Taro 2 2 :Current local users: 2, Max: 2
+19:03:45.764 << :irc.test.local 266 Taro 2 2 :Current global users: 2, Max: 2
+19:03:45.764 << :irc.test.local 250 Taro :Highest connection count: 2 (2 connections received)
+19:03:45.764 << :irc.test.local 375 Taro :- irc.test.local message of the day
+19:03:45.764 << :irc.test.local 372 Taro :- test
+19:03:45.764 << :irc.test.local 376 Taro :End of MOTD command
+19:03:46.011 >> JOIN #雑談,#ゲームの話 ,
+19:03:46.012 << :Taro!~Taro@172.19.0.4 JOIN :#雑談
+19:03:46.012 << :irc.test.local 332 Taro #雑談 :忘年会は 12/29(火) 19時 梅田
+19:03:46.012 << :irc.test.local 333 Taro #雑談 hazuki 1798452224
+19:03:46.012 << :irc.test.local 353 Taro = #雑談 :Taro @hazuki
+19:03:46.012 << :irc.test.local 366 Taro #雑談 :End of NAMES list
+19:03:46.012 << :Taro!~Taro@172.19.0.4 JOIN :#ゲームの話
+19:03:46.012 << :irc.test.local 353 Taro = #ゲームの話 :@Taro
+19:03:46.012 << :irc.test.local 366 Taro #ゲームの話 :End of NAMES list
+19:03:46.021 >> MODE #ゲームの話 +sn
+19:03:46.021 << :Taro!~Taro@172.19.0.4 MODE #ゲームの話 +sn
+19:03:47.517 << :hazuki!~hazuki@172.19.0.4 PRIVMSG #雑談 :こんばんは
+19:03:47.748 << :hazuki!~hazuki@172.19.0.4 NOTICE #雑談 :お知らせです
+19:03:48.005 << :hazuki!~hazuki@172.19.0.4 PRIVMSG #雑談 :ACTION 手を振る
+19:03:48.244 << :hazuki!~hazuki@172.19.0.4 PRIVMSG #雑談 :太字 と 04赤 と ｱｲｳ
+19:03:48.475 << :hazuki!~hazuki@172.19.0.4 PRIVMSG #雑談 :  前後に空白
+19:03:48.718 >> PRIVMSG #雑談 自分の発言
+19:03:49.007 >> NOTICE #雑談 自分の知らせ
+19:03:49.243 >> PRIVMSG #雑談 :ACTION 自分が手を振る
+19:03:50.006 << :kuro!~kuro@172.19.0.4 JOIN :#雑談
+19:03:50.236 << :kuro!~kuro@172.19.0.4 PRIVMSG #雑談 :やあ
+19:03:50.468 << :kuro!~kuro@172.19.0.4 NICK :kuro_
+19:03:50.704 << :kuro_!~kuro@172.19.0.4 PART #雑談 :用事
+19:03:51.006 << :kuro_!~kuro@172.19.0.4 JOIN :#雑談
+19:03:51.241 << :kuro_!~kuro@172.19.0.4 PART #雑談 :
+19:03:51.472 << :kuro_!~kuro@172.19.0.4 JOIN :#雑談
+19:03:51.472 << :kuro_!~kuro@172.19.0.4 JOIN :#ゲームの話
+19:03:54.006 >> MODE #ゲームの話 +o kuro_
+19:03:54.006 << :Taro!~Taro@172.19.0.4 MODE #ゲームの話 +o kuro_
+19:03:54.028 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 +v kuro_
+19:03:54.259 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 +o Taro
+19:03:54.489 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 +k himitsu
+19:03:54.720 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 -k *
+19:03:55.005 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 +b *!*@bad.example
+19:03:55.235 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 -b *!*@bad.example
+19:03:55.467 << :hazuki!~hazuki@172.19.0.4 MODE #雑談 +tn-v kuro_
+19:03:55.698 << :hazuki!~hazuki@172.19.0.4 TOPIC #雑談 :新しいトピック
+19:03:56.005 << :hazuki!~hazuki@172.19.0.4 TOPIC #雑談 :
+19:03:56.238 >> TOPIC #雑談 自分が変えたトピック
+19:03:56.238 << :Taro!~Taro@172.19.0.4 TOPIC #雑談 :自分が変えたトピック
+19:03:56.467 >> MODE #雑談 +l 50
+19:03:56.468 << :Taro!~Taro@172.19.0.4 MODE #雑談 +l 50
+19:03:56.698 >> NICK Taro2
+19:03:56.698 << :Taro!~Taro@172.19.0.4 NICK :Taro2
+19:03:57.006 >> NICK Taro
+19:03:57.006 << :Taro2!~Taro@172.19.0.4 NICK :Taro
+19:03:57.467 << :hazuki!~hazuki@172.19.0.4 INVITE Taro #招待先
+19:03:57.697 << :kuro_!~kuro@172.19.0.4 NICK :kuro
+19:03:58.008 << :hazuki!~hazuki@172.19.0.4 KICK #雑談 kuro :さようなら
+19:03:58.240 << :kuro!~kuro@172.19.0.4 JOIN :#雑談
+19:03:58.471 << :kuro!~kuro@172.19.0.4 QUIT :"おやすみ"
+19:03:58.701 << :hazuki!~hazuki@172.19.0.4 PRIVMSG Taro :内緒の話
+19:03:59.005 << :hazuki!~hazuki@172.19.0.4 NOTICE Taro :内緒の知らせ
+19:03:59.236 << :hazuki!~hazuki@172.19.0.4 PRIVMSG Taro :ACTION 内緒で手を振る
+19:03:59.469 >> PRIVMSG hazuki 内緒の返事
+19:03:59.699 >> NOTICE hazuki 内緒の知らせの返事
+19:04:02.237 << :irc.test.local NOTICE Taro :サーバからの知らせ
+19:04:02.289 << :irc.test.local NOTICE AUTH :*** 名乗る前の知らせ
+19:04:02.340 << NOTICE Taro :送り主のない知らせ
+19:04:02.390 << :irc.test.local PRIVMSG Taro :サーバからの発言
+19:04:02.442 << :irc.test.local MODE #雑談 +v hazuki
+19:04:02.495 << :irc.test.local TOPIC #雑談 :サーバが決めたトピック
+19:04:02.547 << :shiro!~s@s.example JOIN :#雑談
+19:04:02.598 << :shiro!~s@s.example PART #雑談
+19:04:02.650 << :shiro!~s@s.example JOIN #雑談
+19:04:02.701 << :hazuki!~hazuki@h.example KICK #雑談 shiro
+19:04:02.754 << :shiro!~s@s.example JOIN #雑談
+19:04:02.804 << :shiro!~s@s.example QUIT
+19:04:03.005 << :shiro!~s@s.example JOIN #雑談
+19:04:03.056 << :shiro!~s@s.example QUIT :Quit: また 
+19:04:03.107 << :nomask JOIN #雑談
+19:04:03.160 << :nomask PRIVMSG #雑談 :名前だけの人
+19:04:03.212 << :nomask PART #雑談 :
+19:04:03.262 << :hazuki!~hazuki@h.example PRIVMSG #雑談 :PING 123
+19:04:03.314 << :hazuki!~hazuki@h.example NOTICE Taro :VERSION test
+19:04:03.366 << :hazuki!~hazuki@h.example PRIVMSG #雑談 :	タブ	とベル
+19:04:03.418 << :hazuki!~hazuki@h.example PRIVMSG #雑談 :
+19:04:03.468 << :hazuki!~hazuki@h.example PRIVMSG #AB :入っていないチャンネル
+19:04:03.525 >> PRIVMSG #雑談 :連続 1
+19:04:03.525 >> PRIVMSG #雑談 :連続 2
+19:04:03.525 >> PRIVMSG #雑談 :連続 3
+19:04:03.525 >> PRIVMSG #雑談 :連続 4
+19:04:03.525 >> PRIVMSG #雑談 :連続 5
+19:04:03.525 >> PRIVMSG #雑談 :連続 6
+19:04:03.525 >> PRIVMSG #雑談 :連続 7
+19:04:03.525 >> PRIVMSG #雑談 :連続 8
+19:04:03.525 >> PRIVMSG #雑談 :連続 9
+19:04:03.525 >> PRIVMSG #雑談 :連続 10
+19:04:03.525 >> PRIVMSG #雑談 :連続 11
+19:04:03.525 >> PRIVMSG #雑談 :連続 12
+19:04:03.561 >> JOIN #Test/A*B
+19:04:03.561 << :Taro!~Taro@172.19.0.4 JOIN :#Test/A*B
+19:04:03.561 << :irc.test.local 353 Taro = #Test/A*B :@Taro
+19:04:03.561 << :irc.test.local 366 Taro #Test/A*B :End of NAMES list
+19:04:03.563 >> MODE #Test/A*B +sn
+19:04:03.563 << :Taro!~Taro@172.19.0.4 MODE #Test/A*B +sn
+19:04:04.493 >> PRIVMSG #Test/A*B 名前の試験
+19:04:04.723 >> PART #Test/A*B おわり
+19:04:04.724 << :Taro!~Taro@172.19.0.4 PART #Test/A*B :おわり
+19:04:05.006 >> JOIN #100%_[x]
+19:04:05.006 << :Taro!~Taro@172.19.0.4 JOIN :#100%_[x]
+19:04:05.006 << :irc.test.local 353 Taro = #100%_[x] :@Taro
+19:04:05.006 << :irc.test.local 366 Taro #100%_[x] :End of NAMES list
+19:04:05.008 >> MODE #100%_[x] +sn
+19:04:05.008 << :Taro!~Taro@172.19.0.4 MODE #100%_[x] +sn
+19:04:06.007 >> PRIVMSG #100%_[x] 名前の試験
+19:04:06.237 >> PART #100%_[x] おわり
+19:04:06.237 << :Taro!~Taro@172.19.0.4 PART #100%_[x] :おわり
+19:04:06.468 >> JOIN #ＡＢＣ
+19:04:06.468 << :Taro!~Taro@172.19.0.4 JOIN :#ＡＢＣ
+19:04:06.468 << :irc.test.local 353 Taro = #ＡＢＣ :@Taro
+19:04:06.468 << :irc.test.local 366 Taro #ＡＢＣ :End of NAMES list
+19:04:06.471 >> MODE #ＡＢＣ +sn
+19:04:06.471 << :Taro!~Taro@172.19.0.4 MODE #ＡＢＣ +sn
+19:04:07.402 >> PRIVMSG #ＡＢＣ 名前の試験
+19:04:07.633 >> PART #ＡＢＣ おわり
+19:04:07.633 << :Taro!~Taro@172.19.0.4 PART #ＡＢＣ :おわり
+19:04:08.006 << :hazuki!~hazuki@172.19.0.4 PRIVMSG Taro :VERSION
+19:04:08.008 >> NOTICE hazuki :VERSION Tiarra:0.1+svn-36726:perl 5.16.3 on x86_64-linux-thread-multi
+19:04:08.239 << :hazuki!~hazuki@172.19.0.4 PRIVMSG Taro :VERSION
+19:04:08.473 << :hazuki!~hazuki@172.19.0.4 PRIVMSG Taro :VERSION
+19:04:10.241 >> JOIN #回復
+19:04:10.241 << :Taro!~Taro@172.19.0.4 JOIN :#回復
+19:04:10.241 << :irc.test.local 332 Taro #回復 :大事なトピック
+19:04:10.241 << :irc.test.local 333 Taro #回復 hazuki 1798452249
+19:04:10.241 << :irc.test.local 353 Taro = #回復 :Taro @hazuki
+19:04:10.241 << :irc.test.local 366 Taro #回復 :End of NAMES list
+19:04:10.635 << :hazuki!~hazuki@172.19.0.4 PART #回復 :
+19:04:10.637 >> MODE #回復
+19:04:10.637 >> MODE #回復 +e
+19:04:10.637 >> MODE #回復 +b
+19:04:10.637 >> MODE #回復 +I
+19:04:10.637 << :irc.test.local 324 Taro #回復 +mt
+19:04:10.637 << :irc.test.local 329 Taro #回復 1798452248
+19:04:10.637 << :irc.test.local 348 Taro #回復 *!*@good.example hazuki 1798452249
+19:04:10.637 << :irc.test.local 349 Taro #回復 :End of channel exception list
+19:04:10.679 << :irc.test.local 367 Taro #回復 *!*@bad.example hazuki 1798452249
+19:04:10.679 << :irc.test.local 368 Taro #回復 :End of channel ban list
+19:04:10.679 << :irc.test.local 346 Taro #回復 *!*@sub.example hazuki 1798452250
+19:04:10.679 << :irc.test.local 347 Taro #回復 :End of channel invite list
+19:04:10.680 >> PART #回復
+19:04:10.680 >> JOIN #回復
+19:04:10.680 << :Taro!~Taro@172.19.0.4 PART #回復 :
+19:04:10.681 << :Taro!~Taro@172.19.0.4 JOIN :#回復
+19:04:10.681 << :irc.test.local 353 Taro = #回復 :@Taro
+19:04:10.681 << :irc.test.local 366 Taro #回復 :End of NAMES list
+19:04:11.001 >> TOPIC #回復 大事なトピック
+19:04:11.001 >> MODE #回復 +mt
+19:04:11.001 << :Taro!~Taro@172.19.0.4 TOPIC #回復 :大事なトピック
+19:04:11.001 << :Taro!~Taro@172.19.0.4 MODE #回復 +mt
+19:04:12.003 >> MODE #回復 +e *!*@good.example
+19:04:12.003 >> MODE #回復 +b *!*@bad.example
+19:04:12.003 << :Taro!~Taro@172.19.0.4 MODE #回復 +e *!*@good.example
+19:04:12.003 << :Taro!~Taro@172.19.0.4 MODE #回復 +b *!*@bad.example
+19:04:13.003 >> MODE #回復 +I *!*@sub.example
+19:04:13.003 << :Taro!~Taro@172.19.0.4 MODE #回復 +I *!*@sub.example
+19:04:16.241 << :hazuki!~hazuki@172.19.0.4 KICK #雑談 Taro :試験
+19:04:19.239 >> JOIN #雑談
+19:04:19.239 << :Taro!~Taro@172.19.0.4 JOIN :#雑談
+19:04:19.239 << :irc.test.local 332 Taro #雑談 :自分が変えたトピック
+19:04:19.239 << :irc.test.local 333 Taro #雑談 Taro 1798452236
+19:04:19.239 << :irc.test.local 353 Taro = #雑談 :Taro @hazuki
+19:04:19.239 << :irc.test.local 366 Taro #雑談 :End of NAMES list
+19:04:19.969 -- 切断 <<
+19:04:19.969 -- 切断 >>
+19:04:34.013 -- 接続
+19:04:34.013 >> NICK Taro
+19:04:34.013 >> USER Taro 0 * たろう
+19:04:34.013 << :irc.test.local 001 Taro :Welcome to the Internet Relay Network Taro!~Taro@172.19.0.4
+19:04:34.013 << :irc.test.local 002 Taro :Your host is irc.test.local, running version ngircd-27 (x86_64/alpine/linux-musl)
+19:04:34.013 << :irc.test.local 003 Taro :This server has been started Mon Dec 28 2026 at 10:03:43 (UTC)
+19:04:34.013 << :irc.test.local 004 Taro irc.test.local ngircd-27 abBcCFiIoqrRswx abehiIklmMnoOPqQrRstvVz
+19:04:34.013 << :irc.test.local 005 Taro RFC2812 IRCD=ngIRCd CHARSET=UTF-8 CASEMAPPING=ascii PREFIX=(qaohv)~&@%+ CHANTYPES=#&+ CHANMODES=beI,k,l,imMnOPQRstVz CHANLIMIT=#&+:100 :are supported on this server
+19:04:34.013 << :irc.test.local 005 Taro CHANNELLEN=50 NICKLEN=31 TOPICLEN=490 AWAYLEN=127 KICKLEN=400 MODES=5 MAXLIST=beI:50 EXCEPTS=e INVEX=I PENALTY FNC :are supported on this server
+19:04:34.013 << :irc.test.local 251 Taro :There are 2 users and 0 services on 1 servers
+19:04:34.013 << :irc.test.local 254 Taro 3 :channels formed
+19:04:34.013 << :irc.test.local 255 Taro :I have 2 users, 0 services and 0 servers
+19:04:34.013 << :irc.test.local 265 Taro 2 3 :Current local users: 2, Max: 3
+19:04:34.013 << :irc.test.local 266 Taro 2 3 :Current global users: 2, Max: 3
+19:04:34.013 << :irc.test.local 250 Taro :Highest connection count: 3 (4 connections received)
+19:04:34.014 << :irc.test.local 375 Taro :- irc.test.local message of the day
+19:04:34.014 << :irc.test.local 372 Taro :- test
+19:04:34.014 << :irc.test.local 376 Taro :End of MOTD command
+19:04:35.001 >> JOIN #回復,#ゲームの話,#雑談
+19:04:35.001 << :Taro!~Taro@172.19.0.4 JOIN :#回復
+19:04:35.002 << :irc.test.local 353 Taro = #回復 :@Taro
+19:04:35.002 << :irc.test.local 366 Taro #回復 :End of NAMES list
+19:04:35.002 << :Taro!~Taro@172.19.0.4 JOIN :#ゲームの話
+19:04:35.002 << :irc.test.local 353 Taro = #ゲームの話 :@Taro
+19:04:35.002 << :irc.test.local 366 Taro #ゲームの話 :End of NAMES list
+19:04:35.002 << :Taro!~Taro@172.19.0.4 JOIN :#雑談
+19:04:35.002 << :irc.test.local 332 Taro #雑談 :自分が変えたトピック
+19:04:35.002 << :irc.test.local 333 Taro #雑談 Taro 1798452236
+19:04:35.002 << :irc.test.local 353 Taro = #雑談 :Taro @hazuki
+19:04:35.002 << :irc.test.local 366 Taro #雑談 :End of NAMES list
+19:04:35.006 >> MODE #回復 +sn
+19:04:35.006 >> MODE #ゲームの話 +sn
+19:04:35.006 << :Taro!~Taro@172.19.0.4 MODE #回復 +sn
+19:04:35.006 << :Taro!~Taro@172.19.0.4 MODE #ゲームの話 +sn

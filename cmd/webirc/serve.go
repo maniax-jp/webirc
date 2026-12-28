@@ -17,13 +17,11 @@ import (
 	"github.com/maniax-jp/webirc/internal/chat"
 	"github.com/maniax-jp/webirc/internal/config"
 	"github.com/maniax-jp/webirc/internal/push"
-	"github.com/maniax-jp/webirc/internal/store"
+	"github.com/maniax-jp/webirc/internal/textlog"
 	"github.com/maniax-jp/webirc/internal/title"
 	"github.com/maniax-jp/webirc/internal/web"
 	frontend "github.com/maniax-jp/webirc/web"
 )
-
-const databaseName = "webirc.db"
 
 // serve は、webirc を動かす。SIGTERM か SIGINT を受けると、IRC に QUIT を送ってから終わる。
 func serve(configPath, dataDir string) error {
@@ -32,7 +30,7 @@ func serve(configPath, dataDir string) error {
 	if err != nil {
 		return err
 	}
-	db, err := store.Open(filepath.Join(dataDir, databaseName))
+	db, err := openDatabase(dataDir)
 	if err != nil {
 		return err
 	}
@@ -42,7 +40,10 @@ func serve(configPath, dataDir string) error {
 		return err
 	}
 	defer sender.Close()
-	hub, err := chat.New(chat.Options{Config: cfg, Store: db, Version: version, Logger: log, Title: title.New().Title})
+	hub, err := chat.New(chat.Options{
+		Config: cfg, Store: db, Version: version, Logger: log,
+		Title: title.New().Title, Text: textlog.New(filepath.Join(dataDir, textFolder)),
+	})
 	if err != nil {
 		return err
 	}

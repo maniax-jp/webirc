@@ -1,9 +1,7 @@
 // アプリとしての動き: オフライン、ログアウト、インストール、2 つの共存
 import net from 'node:net';
 import { type BrowserContext, chromium } from '@playwright/test';
-import { expect, openRoom, password, said, site, test, texts } from '../../lib/site.ts';
-
-const second = 'https://web/webirc2/';
+import { expect, openRoom, otherSite, password, said, site, test, texts } from '../../lib/site.ts';
 
 for (const kind of ['phone', 'pc'] as const) {
   test(`T79 通信できない状態で開いても、前回の内容が読める(${kind})`, async ({
@@ -87,13 +85,13 @@ test('T104 同じドメインの 2 つは、別々にログインでき、互い
   await one.goto(site);
   await expect(one.locator('.foot b')).toHaveText('Taro');
   const two = await one.context().newPage();
-  await two.goto(second);
+  await two.goto(otherSite);
   await expect(two.getByLabel('パスワード')).toBeVisible();
   await two.getByLabel('パスワード').fill(password);
   await two.getByRole('button', { name: 'ログイン' }).click();
   await expect(two.locator('.foot b')).toHaveText('Jiro');
-  await expect.poll(() => kept(two.context(), second)).toContain('Jiro');
-  await two.goto(`${second}#/settings`);
+  await expect.poll(() => kept(two.context(), otherSite)).toContain('Jiro');
+  await two.goto(`${otherSite}#/settings`);
   await two.getByRole('button', { name: 'ログアウト' }).click();
   await expect(two.getByLabel('パスワード')).toBeVisible();
   await one.reload();

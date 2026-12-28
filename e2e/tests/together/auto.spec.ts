@@ -1,6 +1,6 @@
 // オペ権限の自動処理を、本物の IRC サーバで確かめる
 import type { Irc } from '../../lib/irc.ts';
-import { Api, arrived, expect, password, test, unique } from '../../lib/site.ts';
+import { arrived, expect, test, unique } from '../../lib/site.ts';
 
 /** チャンネルのモードを、付けた順によらずに比べられる形で返す */
 async function modes(irc: Irc, channel: string): Promise<string> {
@@ -22,7 +22,7 @@ async function masks(irc: Irc, channel: string, mode: 'b' | 'e' | 'I'): Promise<
     .sort();
 }
 
-test('T26 自分が作ったチャンネルにだけ、モードを付ける', async ({ api, kuro, playwright }) => {
+test('T26 自分が作ったチャンネルにだけ、モードを付ける', async ({ api, second, kuro }) => {
   const [created, existing] = [unique('#new'), unique('#old')];
   await kuro.join(existing);
   await api.join(existing);
@@ -32,14 +32,10 @@ test('T26 自分が作ったチャンネルにだけ、モードを付ける', a
   expect(await modes(kuro, existing)).toBe('+');
 
   // 設定を空にした webirc では、付けない
-  const request = await playwright.request.newContext({ ignoreHTTPSErrors: true });
-  const second = new Api(request, 'https://web/webirc2/');
-  await second.call('POST', 'login', { password });
   const plain = unique('#plain');
   await second.join(plain);
   await kuro.join(plain);
   expect(await modes(kuro, plain)).toBe('+');
-  await request.dispose();
 });
 
 test('T29 権限のないまま一人になると、入り直して取り戻し、元の状態に戻す', async ({ api, kuro }) => {

@@ -1,0 +1,137 @@
+==> #100%_=5bx=5d@main <==
+19:04:05 + Taro (Taro!~Taro@172.19.0.4) to #100%_[x]@main
+19:04:05 Mode by Taro: #100%_[x]@main +sn
+19:04:06 >#100%_[x]@main:Taro< 名前の試験
+19:04:06 - Taro from #100%_[x]@main (おわり)
+==> #ab@main <==
+19:04:03 <#AB@main:hazuki> 入っていないチャンネル
+==> #test=2fa=2ab@main <==
+19:04:03 + Taro (Taro!~Taro@172.19.0.4) to #Test/A*B@main
+19:04:03 Mode by Taro: #Test/A*B@main +sn
+19:04:04 >#Test/A*B@main:Taro< 名前の試験
+19:04:04 - Taro from #Test/A*B@main (おわり)
+==> #ゲームの話@main <==
+19:03:46 + Taro (Taro!~Taro@172.19.0.4) to #ゲームの話@main
+19:03:46 Mode by Taro: #ゲームの話@main +sn
+19:03:51 + kuro_ (kuro_!~kuro@172.19.0.4) to #ゲームの話@main
+19:03:54 Mode by Taro: #ゲームの話@main +o kuro_
+19:03:56 My nick is changed (Taro -> Taro2)
+19:03:57 My nick is changed (Taro2 -> Taro)
+19:03:57 kuro_ -> kuro
+19:03:58 ! kuro ("おやすみ")
+19:04:34 + Taro (Taro!~Taro@172.19.0.4) to #ゲームの話@main
+19:04:35 Mode by Taro: #ゲームの話@main +sn
+==> #回復@main <==
+19:04:10 + Taro (Taro!~Taro@172.19.0.4) to #回復@main
+19:04:10 - hazuki from #回復@main ()
+19:04:10 - Taro from #回復@main ()
+19:04:10 + Taro (Taro!~Taro@172.19.0.4) to #回復@main
+19:04:10 Topic of channel #回復@main by Taro: 大事なトピック
+19:04:10 Mode by Taro: #回復@main +mt
+19:04:12 Mode by Taro: #回復@main +e *!*@good.example
+19:04:12 Mode by Taro: #回復@main +b *!*@bad.example
+19:04:13 Mode by Taro: #回復@main +I *!*@sub.example
+19:04:34 + Taro (Taro!~Taro@172.19.0.4) to #回復@main
+19:04:35 Mode by Taro: #回復@main +sn
+==> #招待先@main <==
+19:03:57 Invited by hazuki: #招待先@main
+==> #避難所@sub <==
+19:03:46 + Taro (Taro!~Taro@172.19.0.4) to #避難所@sub
+19:03:56 My nick is changed (Taro -> Taro2)
+19:03:57 My nick is changed (Taro2 -> Taro)
+19:04:00 <#避難所@sub:rin> 避難場所の発言 ｱｲｳ ① 髙
+19:04:00 >#避難所@sub:Taro< 送れる文字 ｱｲｳ ① 髙
+19:04:01 >#避難所@sub:Taro< 似た文字 ～－― おわり
+19:04:01 Topic of channel #避難所@sub by rin: 避難場所のトピック
+19:04:01 - rin from #避難所@sub (またね)
+19:04:01 - Taro from #避難所@sub ()
+19:04:01 + Taro (Taro!~Taro@172.19.0.4) to #避難所@sub
+19:04:01 + rin (rin!~rin@172.19.0.4) to #避難所@sub
+19:04:01 Topic of channel #避難所@sub by Taro: 避難場所のトピック
+19:04:01 rin -> rin_
+==> #雑談@main <==
+19:03:46 + Taro (Taro!~Taro@172.19.0.4) to #雑談@main
+19:03:47 <#雑談@main:hazuki> こんばんは
+19:03:47 (#雑談@main:hazuki) お知らせです
+19:03:48 <#雑談@main:hazuki> ACTION 手を振る
+19:03:48 <#雑談@main:hazuki> 太字 と 04赤 と ｱｲｳ
+19:03:48 <#雑談@main:hazuki>   前後に空白
+19:03:48 >#雑談@main:Taro< 自分の発言
+19:03:49 )#雑談@main:Taro( 自分の知らせ
+19:03:49 >#雑談@main:Taro< ACTION 自分が手を振る
+19:03:50 + kuro (kuro!~kuro@172.19.0.4) to #雑談@main
+19:03:50 <#雑談@main:kuro> やあ
+19:03:50 kuro -> kuro_
+19:03:50 - kuro_ from #雑談@main (用事)
+19:03:51 + kuro_ (kuro_!~kuro@172.19.0.4) to #雑談@main
+19:03:51 - kuro_ from #雑談@main ()
+19:03:51 + kuro_ (kuro_!~kuro@172.19.0.4) to #雑談@main
+19:03:54 Mode by hazuki: #雑談@main +v kuro_
+19:03:54 Mode by hazuki: #雑談@main +o Taro
+19:03:54 Mode by hazuki: #雑談@main +k himitsu
+19:03:54 Mode by hazuki: #雑談@main -k *
+19:03:55 Mode by hazuki: #雑談@main +b *!*@bad.example
+19:03:55 Mode by hazuki: #雑談@main -b *!*@bad.example
+19:03:55 Mode by hazuki: #雑談@main +tn-v kuro_
+19:03:55 Topic of channel #雑談@main by hazuki: 新しいトピック
+19:03:56 Topic of channel #雑談@main by hazuki: 
+19:03:56 Topic of channel #雑談@main by Taro: 自分が変えたトピック
+19:03:56 Mode by Taro: #雑談@main +l 50
+19:03:56 My nick is changed (Taro -> Taro2)
+19:03:57 My nick is changed (Taro2 -> Taro)
+19:03:57 kuro_ -> kuro
+19:03:58 - kuro by hazuki from #雑談@main (さようなら)
+19:03:58 + kuro (kuro!~kuro@172.19.0.4) to #雑談@main
+19:03:58 ! kuro ("おやすみ")
+19:04:02 Mode by irc.test.local: #雑談@main +v hazuki
+19:04:02 Topic of channel #雑談@main by irc.test.local: サーバが決めたトピック
+19:04:02 + shiro (shiro!~s@s.example) to #雑談@main
+19:04:02 - shiro from #雑談@main
+19:04:02 + shiro (shiro!~s@s.example) to #雑談@main
+19:04:02 - shiro by hazuki from #雑談@main ()
+19:04:02 + shiro (shiro!~s@s.example) to #雑談@main
+19:04:02 ! shiro ()
+19:04:03 + shiro (shiro!~s@s.example) to #雑談@main
+19:04:03 ! shiro (Quit: また )
+19:04:03 + nomask (nomask) to #雑談@main
+19:04:03 <#雑談@main:nomask> 名前だけの人
+19:04:03 - nomask from #雑談@main ()
+19:04:03 <#雑談@main:hazuki> PING 123
+19:04:03 <#雑談@main:hazuki> 	タブ	とベル
+19:04:03 <#雑談@main:hazuki> 
+19:04:03 >#雑談@main:Taro< 連続 1
+19:04:03 >#雑談@main:Taro< 連続 2
+19:04:03 >#雑談@main:Taro< 連続 3
+19:04:03 >#雑談@main:Taro< 連続 4
+19:04:03 >#雑談@main:Taro< 連続 5
+19:04:03 >#雑談@main:Taro< 連続 6
+19:04:03 >#雑談@main:Taro< 連続 7
+19:04:03 >#雑談@main:Taro< 連続 8
+19:04:03 >#雑談@main:Taro< 連続 9
+19:04:03 >#雑談@main:Taro< 連続 10
+19:04:03 >#雑談@main:Taro< 連続 11
+19:04:03 >#雑談@main:Taro< 連続 12
+19:04:16 - Taro by hazuki from #雑談@main (試験)
+19:04:19 + Taro (Taro!~Taro@172.19.0.4) to #雑談@main
+19:04:34 + Taro (Taro!~Taro@172.19.0.4) to #雑談@main
+==> #ＡＢＣ@main <==
+19:04:06 + Taro (Taro!~Taro@172.19.0.4) to #ＡＢＣ@main
+19:04:06 Mode by Taro: #ＡＢＣ@main +sn
+19:04:07 >#ＡＢＣ@main:Taro< 名前の試験
+19:04:07 - Taro from #ＡＢＣ@main (おわり)
+==> priv <==
+19:03:58 -hazuki- 内緒の話
+19:03:59 =hazuki= 内緒の知らせ
+19:03:59 -hazuki- ACTION 内緒で手を振る
+19:03:59 >hazuki@main< 内緒の返事
+19:03:59 )hazuki@main( 内緒の知らせの返事
+19:04:00 -rin- 別のネットワークから
+19:04:00 >rin@sub< 別のネットワークへ
+19:04:02 =irc.test.local= サーバからの知らせ
+19:04:02 =irc.test.local= *** 名乗る前の知らせ
+19:04:02 =Taro= 送り主のない知らせ
+19:04:02 -irc.test.local- サーバからの発言
+19:04:03 =hazuki= VERSION test
+19:04:08 -hazuki- VERSION
+19:04:08 -hazuki- VERSION
+19:04:08 -hazuki- VERSION

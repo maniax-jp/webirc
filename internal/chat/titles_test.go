@@ -242,14 +242,14 @@ func TestTitleFlood(t *testing.T) {
 		flood(1)
 		expect("つなぎ直した後", 10)
 
-		flood(0)
-		time.Sleep(time.Second)
+		flood(1)
+		time.Sleep(1500 * time.Millisecond)
 		c.Close() // 投稿を待っている間に切れた
-		if n := len(c.During(time.Second)); n == 0 || n == 10 {
+		if n := len(c.During(time.Second)); n != 5 {
 			t.Fatalf("切れる前に %d 件送った", n)
 		}
 		c = w.connect("main")
-		flood(0)
+		flood(1)
 		expect("投稿を待っている間に切れた後", 10)
 		if failed := events[FailedEvent](w, "failed"); len(failed) > 0 {
 			t.Errorf("自分の発言が送れなかったことになった: %+v", failed)

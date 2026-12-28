@@ -80,12 +80,8 @@ func Open(path string) (*Store, error) {
 		return nil, fmt.Errorf("データベースを開けません: %w", err)
 	}
 	f.Close()
-	source := func(pragmas ...string) string {
-		q := url.Values{"_txlock": {"immediate"}, "_pragma": append(pragmas, "busy_timeout(10000)", "foreign_keys(1)")}
-		return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + q.Encode()
-	}
 	// WAL にすると、書き込み中も読み出せる。プロセスが強制終了されても、書き終えた発言は失われない
-	w, err := sql.Open("sqlite", source("journal_mode(WAL)", "synchronous(NORMAL)"))
+	w, err := sql.Open("sqlite", source(path, "journal_mode(WAL)", "synchronous(NORMAL)"))
 	if err != nil {
 		return nil, err
 	}
@@ -95,12 +91,17 @@ func Open(path string) (*Store, error) {
 		s.Close()
 		return nil, fmt.Errorf("データベース %s を開けません: %w", path, err)
 	}
-	if s.r, err = sql.Open("sqlite", source("query_only(1)")); err != nil {
+	if s.r, err = sql.Open("sqlite", source(path, "query_only(1)")); err != nil {
 		s.Close()
 		return nil, err
 	}
 	s.r.SetMaxOpenConns(4)
 	return s, nil
+}
+
+func source(path string, pragmas ...string) string {
+	q := url.Values{"_txlock": {"immediate"}, "_pragma": append(pragmas, "busy_timeout(10000)", "foreign_keys(1)")}
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?" + q.Encode()
 }
 
 func (s *Store) setup() error {
@@ -219,13 +220,19 @@ func (s *Store) Conversations() ([]Conversation, error) {
 // SaveConversation は、会話を保存する。ID が 0 なら新しく作り、ID を入れる。
 func (s *Store) SaveConversation(c *Conversation) error {
 	if c.ID == 0 {
-		return s.w.QueryRow(`INSERT INTO conversations (network, name, kind, open, autojoin, join_key, notify, read_id)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-			c.Network, c.Name, c.Kind, c.Open, c.AutoJoin, c.JoinKey, c.Notify, c.ReadID).Scan(&c.ID)
+		return addConversation(s.w, c)
 	}
 	_, err := s.w.Exec(`UPDATE conversations SET name = ?, open = ?, autojoin = ?, join_key = ?, notify = ?, read_id = ? WHERE id = ?`,
 		c.Name, c.Open, c.AutoJoin, c.JoinKey, c.Notify, c.ReadID, c.ID)
 	return err
+}
+
+func addConversation(db interface {
+	QueryRow(query string, args ...any) *sql.Row
+}, c *Conversation) error {
+	return db.QueryRow(`INSERT INTO conversations (network, name, kind, open, autojoin, join_key, notify, read_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		c.Network, c.Name, c.Kind, c.Open, c.AutoJoin, c.JoinKey, c.Notify, c.ReadID).Scan(&c.ID)
 }
 
 // placeholders は、「?, ?, ?」を n 個分作る。

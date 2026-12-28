@@ -14,6 +14,7 @@ import (
 	"github.com/maniax-jp/webirc/internal/config"
 	"github.com/maniax-jp/webirc/internal/irctest"
 	"github.com/maniax-jp/webirc/internal/store"
+	"github.com/maniax-jp/webirc/internal/textlog"
 )
 
 // world は、偽の IRC サーバにつないだ Hub。
@@ -52,6 +53,8 @@ func play(t *testing.T, cfg *config.Config, test func(t *testing.T, w *world)) {
 	})
 }
 
+func (w *world) logDir() string { return filepath.Join(filepath.Dir(w.path), "log") }
+
 // start は、Hub を動かす。stop の後に呼ぶと、再起動したことになる。
 func (w *world) start() {
 	w.t.Helper()
@@ -65,6 +68,7 @@ func (w *world) start() {
 			return w.servers[address].Dial(ctx, network, address)
 		},
 		Title: func(ctx context.Context, url string) (string, error) { return w.title(ctx, url) },
+		Text:  textlog.New(w.logDir()),
 	})
 	if err != nil {
 		w.t.Fatal(err)

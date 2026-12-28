@@ -223,6 +223,7 @@ func (n *network) receive(m irc.Message, at time.Time) {
 }
 
 func (n *network) process(m irc.Message, at time.Time) {
+	n.logReceived(m, at)
 	if n.collect(m) {
 		return
 	}
@@ -477,10 +478,7 @@ func (n *network) onMessage(m irc.Message, self bool, at time.Time) {
 		}
 		kind, body = store.Action, arg
 	}
-	target := m.Param(0)
-	if symbols, rest := n.features.splitSymbols(target); symbols != "" && n.features.isChannel(rest) {
-		target = rest // 「@#a」は、#a で権限を持つ人だけへの発言
-	}
+	target := n.features.withoutStatus(m.Param(0))
 	var c *conversation
 	switch {
 	case n.features.isChannel(target):

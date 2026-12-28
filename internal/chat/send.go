@@ -235,6 +235,7 @@ func (h *Hub) sent(key string, at time.Time) {
 	if len(s.parts) == 0 {
 		delete(h.sends, key)
 	}
+	h.logSent(c, m, at)
 	if s.clientID == "" { // 自動処理の文。読んだことにはしない
 		h.titles--
 		h.add(c, m, at)
