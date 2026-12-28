@@ -1,7 +1,7 @@
 // 途切れた通信からの復帰と、送信の確実さ
 import type { Page, Route } from '@playwright/test';
 import type { Line } from '../../lib/line.ts';
-import { arrived, expect, hide, openRoom, said, test, texts } from '../../lib/site.ts';
+import { arrived, expect, hide, openRoom, said, shown, test, texts } from '../../lib/site.ts';
 
 const banner = 'サーバにつながりません';
 const failed = '送れませんでした';
@@ -57,7 +57,7 @@ for (const kind of ['phone', 'pc'] as const) {
     const start = Date.now();
     await hide(page, false);
     // 未読が画面に収まらないので、未読の始まりから見せる
-    await expect(said(page, '隠れている間 1')).toBeInViewport();
+    await shown(page, '隠れている間 1');
     expect(Date.now() - start).toBeLessThan(2000);
     await expect(page.locator('.newline + .m p')).toHaveText('隠れている間 1');
     expect(await texts(page)).toEqual(['隠れる前', ...all]);
@@ -82,7 +82,7 @@ test('T74 5,000 件たまった状態で開いても、2 秒以内に最新の�
   line.restore();
   const start = Date.now();
   await phone.evaluate(() => dispatchEvent(new Event('online')));
-  await expect(said(phone, 'たまった 5000')).toBeInViewport();
+  await shown(phone, 'たまった 5000');
   expect(Date.now() - start).toBeLessThan(2000);
   await phone.locator('.log').evaluate(async (log) => {
     while (log.querySelector('.more')) {

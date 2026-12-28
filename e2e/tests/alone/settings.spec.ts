@@ -34,6 +34,7 @@ test('T95 一覧から別の端末をログアウトさせると、すぐに使�
 
   await expect(lost).toHaveCount(0);
   await expect(devices).toHaveCount(2);
+  await phone.waitForURL(site); // 画面に残っている分も消すために、アプリが自分で開き直す
   await expect(phone.getByLabel('パスワード')).toBeVisible();
   kuro.say(room.name, 'ログアウトさせた後の話');
   await arrived(api, room, 'ログアウトさせた後の話');

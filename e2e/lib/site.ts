@@ -225,6 +225,17 @@ export async function openRoom(page: Page, room: { id: number }): Promise<void> 
 /** 会話の画面に出ている、その本文の発言 */
 export const said = (page: Page, text: string) => page.locator('.log p').getByText(text, { exact: true });
 
+/**
+ * 発言が、欄の見える範囲に出るまで待つ。速さを測るときに使う。
+ * expect で待つと、調べる間隔が 1 秒まで延びていき、その分だけ遅く見える。ここでは、描かれるたびに調べる
+ */
+export const shown = (page: Page, text: string) =>
+  page.waitForFunction((text) => {
+    const found = [...document.querySelectorAll('.log p')].find((p) => p.textContent === text);
+    const [inner, outer] = [found, found?.closest('.log')].map((e) => e?.getBoundingClientRect());
+    return inner && outer && inner.bottom > outer.top && inner.top < outer.bottom;
+  }, text);
+
 /** 画面に出ている発言の本文を、上から順に返す */
 export const texts = (page: Page) => page.locator('.log .m:not(.sys) p').allTextContents();
 
