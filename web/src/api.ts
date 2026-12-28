@@ -4,6 +4,9 @@ import { signal } from '@preact/signals';
 /** ログインしていないとわかったら true になる */
 export const loggedOut = signal(false);
 
+/** サーバとつながっているか。つながっていれば、「見ている」の報告に使う番号が入る */
+export const live = signal('');
+
 /** サーバが、理由を付けて断った */
 export class Refused extends Error {
   constructor(
@@ -27,16 +30,20 @@ export async function call<T = unknown>(
 ): Promise<T> {
   let response: Response;
   let text: string;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), wait);
   try {
     response = await fetch(`api/${path}`, {
       method,
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(wait),
+      signal: abort.signal,
       cache: 'no-store',
     });
     text = await response.text();
   } catch {
     throw new Unreachable('サーバにつながりません');
+  } finally {
+    clearTimeout(timer);
   }
   if (response.ok) return JSON.parse(text) as T;
   if (response.status === 401 && path !== 'login') loggedOut.value = true;

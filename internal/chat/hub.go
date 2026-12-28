@@ -36,7 +36,7 @@ type Hub struct {
 	version string
 	dial    func(ctx context.Context, network, address string) (net.Conn, error)
 
-	actions chan func()
+	actions mailbox
 	closed  chan struct{} // Run が終わると閉じる
 	clients sync.WaitGroup
 
@@ -62,7 +62,7 @@ func New(o Options) (*Hub, error) {
 	}
 	h := &Hub{
 		store: o.Store, log: o.Logger, version: o.Version, dial: o.Dial,
-		actions: make(chan func(), 64), closed: make(chan struct{}),
+		actions: mailbox{ready: make(chan struct{}, 1)}, closed: make(chan struct{}),
 		cfg: o.Config, convs: map[int64]*conversation{}, subs: map[*Subscription]bool{}, sends: map[string]*send{},
 	}
 	if err := h.settings.load(h.store); err != nil {
@@ -97,14 +97,12 @@ func (h *Hub) Run(ctx context.Context) {
 	for _, n := range h.networks {
 		n.start()
 	}
-	for {
+	for ctx.Err() == nil {
 		select {
-		case f := <-h.actions:
-			f()
-			continue
+		case <-h.actions.ready:
+			h.actions.run()
 		case <-ctx.Done():
 		}
-		break
 	}
 	for _, n := range h.networks {
 		n.client.Quit("終了します")
@@ -113,9 +111,10 @@ func (h *Hub) Run(ctx context.Context) {
 	go func() { h.clients.Wait(); close(done) }()
 	for { // 接続が終わるまでの出来事も受け取る
 		select {
-		case f := <-h.actions:
-			f()
+		case <-h.actions.ready:
+			h.actions.run()
 		case <-done:
+			h.actions.run()
 			for s := range h.subs {
 				h.unsubscribe(s)
 			}
@@ -125,26 +124,46 @@ func (h *Hub) Run(ctx context.Context) {
 }
 
 // post は、f を順番に実行させる。終わるのは待たない。
-func (h *Hub) post(f func()) {
-	select {
-	case h.actions <- f:
-	case <-h.closed:
-	}
-}
+func (h *Hub) post(f func()) { h.actions.add(f) }
 
 // do は、f を順番に実行させ、終わるまで待つ。
 func (h *Hub) do(f func()) error {
 	done := make(chan struct{})
-	select {
-	case h.actions <- func() { f(); close(done) }:
-	case <-h.closed:
-		return ErrClosed
-	}
+	h.post(func() { f(); close(done) })
 	select {
 	case <-done:
 		return nil
 	case <-h.closed:
 		return ErrClosed
+	}
+}
+
+// mailbox は、順番に実行する処理の列。溜まる数に上限はない。上限があると、保存に時間がかかったときに
+// IRC の受け取りまで待たせることになり、読み取りが遅いとみなしたサーバに切られてしまう。
+type mailbox struct {
+	mu    sync.Mutex
+	list  []func()
+	ready chan struct{} // 溜まっていることを知らせる。容量は 1
+}
+
+func (q *mailbox) add(f func()) {
+	q.mu.Lock()
+	q.list = append(q.list, f)
+	q.mu.Unlock()
+	select {
+	case q.ready <- struct{}{}:
+	default:
+	}
+}
+
+// run は、溜まっている分を実行する。
+func (q *mailbox) run() {
+	q.mu.Lock()
+	list := q.list
+	q.list = nil
+	q.mu.Unlock()
+	for _, f := range list {
+		f()
 	}
 }
 

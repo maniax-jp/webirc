@@ -13,6 +13,7 @@ import {
   webkit,
 } from '@playwright/test';
 import { Irc } from './irc.ts';
+import { Line } from './line.ts';
 
 export { expect };
 
@@ -63,6 +64,12 @@ export class Api {
     await this.call('POST', `conversations/${conv}/read`, { id: messages.at(-1)?.id });
   }
 
+  /** 会話の未読がなくなるまで待つ */
+  async untilRead(conv: number): Promise<void> {
+    const unread = () => this.call<{ unread: { conv: number }[] }>('GET', 'unread');
+    await expect.poll(async () => (await unread()).unread.some((u) => u.conv === conv)).toBe(false);
+  }
+
   send(conv: number, text: string): Promise<unknown> {
     return this.call('POST', `conversations/${conv}/send`, { text, clientId: crypto.randomUUID() });
   }
@@ -80,6 +87,7 @@ interface Tools {
   phone: Page; // iPhone(WebKit)
   pc: Page; // PC の Chrome
   open: (kind: 'phone' | 'pc', options?: BrowserContextOptions) => Promise<Page>; // 端末を増やす
+  line: Line; // 端末とサーバの間の回線。open に { proxy: line.proxy } を渡して使う
 }
 
 interface Shared {
@@ -146,9 +154,25 @@ export const test = base.extend<Tools, Shared>({
     });
     await Promise.all(contexts.map((c) => c.close()));
   },
+  line: async ({}, use) => {
+    const line = await Line.open();
+    await use(line);
+    line.close();
+  },
   phone: async ({ open }, use) => use(await open('phone')),
   pc: async ({ open }, use) => use(await open('pc')),
 });
+
+/** 画面が隠れたことにする。Playwright には隠す方法がない */
+export async function hide(page: Page, hidden: boolean): Promise<void> {
+  await page.evaluate((hidden) => {
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => (hidden ? 'hidden' : 'visible'),
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
 
 /** 会話の画面を開き、読み込まれるまで待つ */
 export async function openRoom(page: Page, room: { id: number }): Promise<void> {

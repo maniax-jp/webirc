@@ -108,15 +108,11 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	if err != nil {
 		return err
 	}
-	var body struct {
-		Text     string `json:"text"`
-		ClientID string `json:"clientId"`
-		Replace  bool   `json:"replace"`
-	}
-	if err := readBody(w, r, &body); err != nil {
+	var speech chat.Speech
+	if err := readBody(w, r, &speech); err != nil {
 		return err
 	}
-	result, err := s.hub.Send(r.Context(), conv, body.Text, body.ClientID, body.Replace)
+	result, err := s.hub.Send(r.Context(), conv, speech)
 	if err != nil {
 		return err
 	}

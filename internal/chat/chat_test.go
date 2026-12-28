@@ -201,7 +201,7 @@ func events[T any](w *world, name string) []T {
 }
 
 func (w *world) send(id int64, text, clientID string) (SendResult, error) {
-	return w.hub.Send(context.Background(), id, text, clientID, false)
+	return w.hub.Send(context.Background(), id, Speech{Text: text, ClientID: clientID})
 }
 
 // T1: 1 つのネットワークが切れても、ほかには影響しない。
@@ -549,7 +549,7 @@ func TestSend(t *testing.T) {
 
 		// 空行は送らない。同じ識別子で 3 回頼まれても、1 回しか送らない
 		for range 3 {
-			if r, err := w.send(id, "一\r\n\n  \n二\n三", "a"); err != nil || r.Done || !r.Queued {
+			if r, err := w.send(id, "一\r\n\n  \n二\n三", "a"); err != nil || r.Done == r.Queued {
 				t.Fatal(r, err)
 			}
 		}
@@ -614,6 +614,64 @@ func TestSendInterrupted(t *testing.T) {
 	})
 }
 
+// T77: 返事を受け取れなかった画面が、送らずに、送り終えたかだけを確かめる。
+func TestSendCheck(t *testing.T) {
+	play(t, testConfig(networkConfig("main", "#a")), func(t *testing.T, w *world) {
+		c := w.connect("main")
+		id := w.conv("main", "#a").ID
+		c.Send(":kuro!~k@h PRIVMSG Taro :もしもし")
+		check := func(text, clientID string) SendResult {
+			t.Helper()
+			r, err := w.hub.Send(context.Background(), id, Speech{Text: text, ClientID: clientID, Check: true})
+			if err != nil {
+				t.Fatal(text, err)
+			}
+			return r
+		}
+		// 送る前は、残りを返すだけで、何も送らない
+		before := len(w.snapshot().Conversations)
+		for i, text := range []string{"一\n二", "//me と打つ", "/me が踊る", "/msg kuro やあ", "/notice #a 告知", "/msg shiro はじめまして", "/topic 新しい", "/raw X"} {
+			if r := check(text, string(rune('a'+i))); r.Rest != text || r.Queued || r.Done {
+				t.Errorf("送る前の %q: %+v", text, r)
+			}
+		}
+		c.Quiet(time.Minute)
+		if got := len(w.snapshot().Conversations); got != before {
+			t.Errorf("確かめただけで会話が増えた: %d → %d", before, got)
+		}
+
+		for i, text := range []string{"一", "//me と打つ", "/me が踊る", "/msg kuro やあ", "/notice #a 告知"} {
+			clientID := string(rune('a' + i))
+			w.send(id, text, clientID)
+			c.Next()
+			synctest.Wait()
+			if r := check(text, clientID); !r.Done {
+				t.Errorf("送った後の %q: %+v", text, r)
+			}
+		}
+
+		// 途中で切れたら、残りを、入力欄に戻せる形で返す。つながっていなくても確かめられる
+		time.Sleep(time.Minute)
+		long := strings.Repeat("長", 300)
+		w.send(id, "1\n2\n3\n//4", "x")
+		w.send(id, "/me "+long, "y")
+		if r := check("/me "+long, "y"); !r.Queued {
+			t.Errorf("送っている途中: %+v", r)
+		}
+		for range 5 {
+			c.Next()
+		}
+		c.Close()
+		synctest.Wait()
+		if r := check("1\n2\n3\n//4", "x"); !r.Done {
+			t.Errorf("切れる前に送り終えた発言: %+v", r)
+		}
+		if r := check("/me "+long, "y"); !strings.HasPrefix(r.Rest, "/me 長") || len(r.Rest) >= len(long) {
+			t.Errorf("途中まで送った「/me」の残り: %+v", r)
+		}
+	})
+}
+
 // 長い発言は、相手に届くときの長さで分ける。JIS で送れない文字は、先に確かめる。
 func TestSendLongAndUnsendable(t *testing.T) {
 	jis := networkConfig("jis", "#a")
@@ -648,7 +706,7 @@ func TestSendLongAndUnsendable(t *testing.T) {
 			t.Errorf("送れない文字: %+v, %v", r, err)
 		}
 		c.Quiet(time.Minute)
-		if _, err := w.hub.Send(context.Background(), id, "いいね♥", "x", true); err != nil {
+		if _, err := w.hub.Send(context.Background(), id, Speech{Text: "いいね♥", ClientID: "x", Replace: true}); err != nil {
 			t.Fatal(err)
 		}
 		c.Next()
@@ -695,7 +753,7 @@ func TestCommands(t *testing.T) {
 			{channel, "//join は命令です", "PRIVMSG #a :/join は命令です"},
 			{channel, "/part #a また 明日", "PART #a :また 明日"},
 		} {
-			_, err := w.hub.Send(ctx, step.conv, step.text, string(rune('a'+i)), false)
+			_, err := w.hub.Send(ctx, step.conv, Speech{Text: step.text, ClientID: string(rune('a' + i))})
 			if err != nil && err != errNoAnswer {
 				t.Errorf("%s: %v", step.text, err)
 			}

@@ -38,6 +38,15 @@ export class Irc {
     for (const text of texts) this.send(`PRIVMSG ${target} :${text}`);
   }
 
+  /** たくさんの発言を送る。一度に流し込むと、サーバが受け手を切ってしまうので、少しずつ送る */
+  async flood(target: string, texts: string[]): Promise<void> {
+    for (let i = 0; i < texts.length; i += 100) {
+      this.say(target, ...texts.slice(i, i + 100));
+      this.send(`PING ${target}${i}`);
+      await this.wait(new RegExp(` PONG .*${literal(`${target}${i}`)}$`), 10_000);
+    }
+  }
+
   async join(channel: string, key = ''): Promise<void> {
     this.send(`JOIN ${channel} ${key}`);
     await this.wait(new RegExp(` 366 \\S+ ${literal(channel)} `));

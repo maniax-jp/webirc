@@ -2,6 +2,7 @@
 import { batch, computed, type Signal, signal } from '@preact/signals';
 import { call } from './api';
 import { isSpeech, sortConversations } from './log';
+import { openConv } from './router';
 import type { Conversation, Member, Message, Network, Page, Settings, State } from './types';
 
 export const networks = signal<Network[]>([]);
@@ -69,7 +70,7 @@ export function onChange(f: (id: number) => void): void {
 export function applyState(s: State): void {
   batch(() => {
     networks.value = s.networks;
-    conversations.value = new Map(s.conversations.map((c) => [c.id, c]));
+    conversations.value = new Map(s.conversations.map((c) => [c.id, readHere(c)]));
     settings.value = s.settings;
     device.value = s.device;
     lastId = s.lastId;
@@ -94,13 +95,23 @@ export async function applyGap(open: number): Promise<void> {
 }
 
 function append(conv: number, messages: Message[]): void {
+  arriving.get(conv)?.push(...messages);
   const log = logs.get(conv);
   if (!log?.value || log.value.newer) return;
   const last = log.value.messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
   const fresh = messages.filter((m) => m.id > last);
   if (!fresh.length) return;
   log.value = { ...log.value, messages: [...log.value.messages, ...fresh] };
+  if (conv !== openConv.value) trim(conv);
   changed(conv);
+}
+
+/** 溜まりすぎた古い発言を手放す。要るときは、また読み込む */
+export function trim(id: number, most = 500): void {
+  const log = logs.get(id);
+  if (log?.value && log.value.messages.length > most && !log.value.newer) {
+    log.value = { ...log.value, messages: log.value.messages.slice(-300), older: true };
+  }
 }
 
 export function applyMessage(e: { message: Message; unread: number; highlight: number }): void {
@@ -152,12 +163,23 @@ export function applyReply(e: { conv: number; time: number; text: string }): voi
 
 const page = 100;
 const loading = new Set<number>();
+const arriving = new Map<number, Message[]>(); // 最新の発言を読み込んでいる間に、届いた発言
 
-/** 会話の最新の発言を読み込む */
+/** 会話の最新の発言を読み込む。重ねて呼ぶと、最後に始めたものだけを使う */
 export async function loadLatest(id: number): Promise<void> {
-  const got = await call<Page>('GET', `conversations/${id}/messages?limit=${page}`);
-  logOf(id).value = { messages: got.messages, older: got.older, newer: false };
-  changed(id);
+  const fresh: Message[] = [];
+  arriving.set(id, fresh);
+  try {
+    const got = await call<Page>('GET', `conversations/${id}/messages?limit=${page}`);
+    if (arriving.get(id) !== fresh) return;
+    // サーバが返事を作った後に届いた発言は、返事に入っていない
+    const last = got.messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
+    const messages = [...got.messages, ...fresh.filter((m) => m.id > last)];
+    logOf(id).value = { messages, older: got.older, newer: false };
+    changed(id);
+  } finally {
+    if (arriving.get(id) === fresh) arriving.delete(id);
+  }
 }
 
 /** さらに前の発言を読み込む */
@@ -198,13 +220,27 @@ export async function prefetch(): Promise<void> {
   }
 }
 
+const reads = new Map<number, number>(); // この端末で、どこまで読んだか
+
 /** ここまで読んだことを、サーバと自分の画面に伝える */
 export function markRead(id: number, message: number): void {
   const c = conversations.value.get(id);
   if (!c || message <= c.readId) return;
   applyConversation({ ...c, readId: message, unread: 0, highlight: 0 });
-  // 届かなくても、つなぎ直したときに未読に戻り、また伝える
+  reads.set(id, message);
+  sendRead(id, message);
+}
+
+// 届かなければ、つなぎ直したときに伝え直す
+const sendRead = (id: number, message: number) =>
   call('POST', `conversations/${id}/read`, { id: message }).catch(() => {});
+
+/** サーバに伝わっていなかった既読を反映する */
+function readHere(c: Conversation): Conversation {
+  const read = reads.get(c.id) ?? 0;
+  if (read <= c.readId) return c;
+  sendRead(c.id, read); // 未読の数は、この返事の知らせで正しくなる
+  return { ...c, readId: read };
 }
 
 export const networkOf = (c: Conversation) => networks.value.find((n) => n.name === c.network);

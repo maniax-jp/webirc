@@ -1,18 +1,17 @@
 // サーバから流れてくる更新を受け取り続ける。固まったり切れたりしたら、つなぎ直す
 import { batch, effect, signal } from '@preact/signals';
-import { loggedOut } from './api';
+import { live, loggedOut } from './api';
 import * as outbox from './outbox';
 import { openConv } from './router';
 import * as store from './store';
 import type { State } from './types';
 
-const openWait = 8_000; // つながるまで待つ時間
+const firstWait = 3_000; // つながるまで待つ時間。最初は、固まった古い通信が使い回されることがあるので、早めに見切る
+const openWait = 8_000;
 const silentWait = 45_000; // サーバは 20 秒ごとに合図を送ってくる。これだけ途絶えたら、固まったとみなす
 const hiddenLimit = 10_000; // これより長く隠れていたら、つながって見えても信用しない
 const retryWaits = [500, 1_000, 2_000, 5_000, 10_000];
 
-/** サーバとつながっているか。つながっていれば、「見ている」の報告に使う番号が入る */
-export const live = signal('');
 /** しばらくつながっていない。短い途切れでは知らせない */
 export const lost = signal(false);
 effect(() => {
@@ -79,7 +78,7 @@ const loggedIn = () =>
   });
 
 async function listen(abort: AbortController): Promise<void> {
-  let timer = setTimeout(() => abort.abort(), openWait);
+  let timer = setTimeout(() => abort.abort(), fails ? openWait : firstWait);
   try {
     const response = await fetch(`api/events?after=${store.lastReceived()}`, {
       signal: abort.signal,

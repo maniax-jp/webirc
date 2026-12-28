@@ -14,7 +14,7 @@ import (
 // command は、「/」で始まる命令を実行する。line は「/」を除いた残り。
 //
 // 結果を待つ命令では waiter を返す。そのほかの命令では、サーバの返事を、打った会話に表示する。
-func (h *Hub) command(c *conversation, line, clientID string, replace bool) (result SendResult, w *waiter, err error) {
+func (h *Hub) command(c *conversation, line string, s Speech) (result SendResult, w *waiter, err error) {
 	n := c.net
 	name, rest := cutWord(line)
 	name = strings.ToLower(name)
@@ -24,6 +24,10 @@ func (h *Hub) command(c *conversation, line, clientID string, replace bool) (res
 		return n.ask(c, irc.Line(command, params...))
 	}
 
+	speech := name == "me" || name == "msg" || name == "notice"
+	if s.Check && !speech {
+		return SendResult{Rest: s.Text}, nil, nil // 発言ではないので、実行したかどうかはわからない
+	}
 	if name == "part" { // つながっていなくても、一覧から消せる
 		target, reason := c, rest
 		if word, after := cutWord(rest); n.isChannelArg(word) {
@@ -37,7 +41,7 @@ func (h *Hub) command(c *conversation, line, clientID string, replace bool) (res
 		h.close(target, reason)
 		return result, nil, nil
 	}
-	if !n.online {
+	if !n.online && !s.Check {
 		return result, nil, errOffline
 	}
 
@@ -73,28 +77,31 @@ func (h *Hub) command(c *conversation, line, clientID string, replace bool) (res
 		if rest == "" {
 			return result, nil, usage("すること")
 		}
-		result, err = h.speak(c, store.Action, []string{rest}, clientID, replace)
+		result, err = h.speak(c, store.Action, "/me ", []string{rest}, s)
 
 	case "msg", "notice":
 		who, text := cutWord(rest)
 		if who == "" || text == "" && name == "notice" {
 			return result, nil, usage("相手 本文")
 		}
-		var target *conversation
-		if n.isChannelArg(who) {
-			target = n.find(who)
-			if target == nil {
-				return result, nil, errNotJoined
+		target := n.find(who)
+		switch {
+		case s.Check && target == nil:
+			return SendResult{Rest: s.Text}, nil, nil
+		case s.Check:
+		case !n.isChannelArg(who):
+			if target, err = n.openQuery(who); err != nil {
+				return result, nil, err
 			}
-		} else if target, err = n.openQuery(who); err != nil {
-			return result, nil, err
+		case target == nil:
+			return result, nil, errNotJoined
 		}
 		if text != "" {
 			kind := store.Privmsg
 			if name == "notice" {
 				kind = store.Notice
 			}
-			result, err = h.speak(target, kind, []string{text}, clientID, replace)
+			result, err = h.speak(target, kind, "/"+name+" "+who+" ", []string{text}, s)
 		}
 		if err == nil && len(result.Unsendable) == 0 && target != c {
 			result.Open = target.ID

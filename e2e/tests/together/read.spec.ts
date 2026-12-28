@@ -1,6 +1,6 @@
 // 読む: 届いた発言の表示、既読、さかのぼり
 import type { Page } from '@playwright/test';
-import { arrived, expect, openRoom, said, site, test, texts } from '../../lib/site.ts';
+import { arrived, expect, hide, openRoom, said, site, test, texts } from '../../lib/site.ts';
 
 const row = (page: Page, name: string) => page.locator('.row', { hasText: name });
 const badge = (page: Page, name: string) => row(page, name).locator('.badge');
@@ -30,6 +30,30 @@ test('T53 届いた発言が、開いているすべての画面に 1 秒以内�
     const times = await Promise.all([seen(phone), seen(pc)]);
     expect(Math.max(...times)).toBeLessThan(1000);
   }
+});
+
+test('T53 会話を読み込んでいる間に届いた発言も、抜けない', async ({ kuro, room, api, phone }) => {
+  // サーバが返事を作った後、画面に届くまでの間に、発言が届いたことにする。2 つ目の読み込みは、すぐに済む
+  let delayed = 0;
+  const pass = Promise.withResolvers<void>();
+  await phone.route(`**/${room.id}/messages?limit=100`, async (route) => {
+    const response = await route.fetch();
+    if (delayed++ === 0) {
+      kuro.say(room.name, '読み込み中に届いた');
+      await arrived(api, room, '読み込み中に届いた');
+      await pass.promise;
+    }
+    await route.fulfill({ response });
+  });
+  await phone.goto(`${site}#/c/${room.id}`);
+  await expect.poll(() => delayed).toBeGreaterThan(0);
+  await arrived(api, room, '読み込み中に届いた');
+  await phone.waitForTimeout(300);
+  pass.resolve();
+  await expect(said(phone, '読み込み中に届いた')).toBeVisible();
+  kuro.say(room.name, 'その後');
+  await expect(said(phone, 'その後')).toBeVisible();
+  expect(await texts(phone)).toEqual(['読み込み中に届いた', 'その後']);
 });
 
 test('T54 iPhone で読むと PC の未読も消え、線は開いたときの位置に残る', async ({
@@ -106,17 +130,6 @@ test('T55 画面が隠れている間は、既読にならない', async ({ kuro
   await expect(phone.locator('.newline + .m p')).toHaveText('隠れている間に届いた');
 });
 
-/** 画面が隠れたことにする。Playwright には隠す方法がない */
-async function hide(page: Page, hidden: boolean): Promise<void> {
-  await page.evaluate((hidden) => {
-    Object.defineProperty(document, 'visibilityState', {
-      configurable: true,
-      get: () => (hidden ? 'hidden' : 'visible'),
-    });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-}
-
 test('T42 1,000 件をさかのぼっても、抜けと重複がなく、読んでいる位置が動かない', async ({
   kuro,
   room,
@@ -124,7 +137,7 @@ test('T42 1,000 件をさかのぼっても、抜けと重複がなく、読ん�
   phone,
 }) => {
   const all = Array.from({ length: 1000 }, (_, i) => `行 ${i + 1}`);
-  kuro.say(room.name, ...all);
+  await kuro.flood(room.name, all);
   await arrived(api, room, '行 1000');
   await api.read(room.id);
   await openRoom(phone, room);

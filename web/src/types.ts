@@ -90,4 +90,5 @@ export interface SendResult {
   unsendable?: string[];
   open?: number;
   done?: boolean;
+  rest?: string;
 }

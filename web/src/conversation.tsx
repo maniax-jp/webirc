@@ -1,14 +1,13 @@
 // 会話の画面
 import { useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { call, reasonOf } from './api';
+import { call, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
 import { remember } from './device';
 import { LogView } from './logview';
 import { cancel, pending } from './outbox';
 import { watching } from './presence';
 import * as store from './store';
-import { live } from './stream';
 import type { Conversation } from './types';
 import { BackButton, Icon } from './ui';
 
@@ -88,6 +87,7 @@ function Messages({ conv }: { conv: Conversation }) {
         setReady(true);
       },
     );
+    return () => store.trim(id);
   }, [id]);
 
   // つながっていなくて読めなかったときは、つながってから読む
@@ -119,6 +119,7 @@ function Messages({ conv }: { conv: Conversation }) {
       loadUntil(id, c.readId).then(show, show);
     } else if (reading) {
       store.markRead(id, last.id);
+      store.trim(id, 2000); // 開いたまま何日もたったとき
     }
   });
 

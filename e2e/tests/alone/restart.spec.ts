@@ -26,3 +26,27 @@ test('T93 コンテナを作り直しても、ログインが続く', async ({ r
   await again.goto(site);
   await expect(again.locator('.row', { hasText: room.name })).toBeVisible();
 });
+
+test('T78 IRC が切れている間に送ると、送れないことがすぐわかり、文が残る', async ({ room, pc, api }) => {
+  await openRoom(pc, room);
+  docker('stop -t 0', 'irc');
+  try {
+    await expect(pc.locator('.list .notice', { hasText: 'main に再接続しています' })).toBeVisible();
+    await pc.keyboard.type('切れている間の発言');
+    await pc.keyboard.press('Enter');
+    await expect(pc.locator('.pending .ask')).toContainText('IRC につながっていません', { timeout: 1000 });
+    await expect(pc.locator('.pending p')).toHaveText('切れている間の発言');
+  } finally {
+    docker('start', 'irc');
+  }
+  // つながったら、再送できる
+  await expect(pc.locator('.list .notice')).toHaveCount(0, { timeout: 25_000 });
+  await expect(pc.locator('.main > .notice')).toHaveCount(0); // 参加し直すのを待つ
+  await pc.getByRole('button', { name: '再送' }).click();
+  await expect(pc.locator('.pending')).toHaveCount(0);
+  const { messages } = await api.call<{ messages: { body: string }[] }>(
+    'GET',
+    `conversations/${room.id}/messages`,
+  );
+  expect(messages.filter((m) => m.body === '切れている間の発言')).toHaveLength(1);
+});

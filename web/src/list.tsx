@@ -1,12 +1,11 @@
 // 会話の一覧。広い画面では、左側に出したままにする
 import { computed, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { call } from './api';
+import { call, live } from './api';
 import { plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
 import { networks, settings, sorted, totals } from './store';
-import { live } from './stream';
 import type { Conversation, Network } from './types';
 import { Badge, Icon } from './ui';
 
