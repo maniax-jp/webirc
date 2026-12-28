@@ -137,12 +137,22 @@ time,
 /* ---- 全体 ---- */
 #app {
   position: fixed;
-  /* キーボードが出ている間は、その上に残った部分の位置と高さに合わせる(viewport.ts) */
+  /* キーボードが出ている間は、その上に残った部分の位置と高さになる(viewport.ts) */
   top: var(--visible-top, 0);
   height: var(--visible-height, 100%);
   left: 0;
   right: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--bg);
+}
+/* iOS 26 以降は、画面の上の端を不透明で固定されたものが覆っていないと、その辺りをぼかす */
+@media (max-width: 767.98px) {
+  .head,
+  .list-head {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+  }
 }
 .app {
   height: 100%;
