@@ -127,10 +127,17 @@ describe('T65: URL のリンク', () => {
 
 it('nick の色は、大文字と小文字で変わらない', () => {
   expect(nickColor('Kuro')).toBe(nickColor('kuro'));
-  const used = new Set(
-    ['kuro', 'hazuki', 'aoi', 'nagi', 'sora', 'rin', 'hiro', 'zun', 'yuki_', 'tanuki'].map(nickColor),
-  );
-  expect(used.size).toBeGreaterThan(3);
+});
+it('nick の色が、1 つの色に偏らない', () => {
+  const lists = [
+    ['kuro', 'hazuki', 'nagi', 'sora', 'rin', 'hiro', 'zun', 'yuki_', 'tanuki', 'koume', 'hayato', 'mani'],
+    Array.from({ length: 24 }, (_, i) => `user${i}`),
+  ];
+  for (const nicks of lists) {
+    const counts = Map.groupBy(nicks, nickColor);
+    expect([...counts.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const same of counts.values()) expect(same.length).toBeLessThan(nicks.length / 3);
+  }
 });
 
 let next = 1;
@@ -169,10 +176,11 @@ describe('発言の並べ方', () => {
         say(at('12:12'), 'rin', 'quit'),
         say(at('12:13'), 'aoi'),
         say(at('12:13'), 'aoi', 'topic'),
+        say(at('12:13'), 'rin', 'mode'),
         say(at('12:13'), 'aoi', 'action'),
         say(at('12:13'), 'aoi', 'notice'),
       ]),
-    ).toEqual(['day', '発言', '続き', '発言', '発言', '出入り2', '発言', '発言', '発言', '続き']);
+    ).toEqual(['day', '発言', '続き', '発言', '発言', '出入り2', '発言', '発言', '続き', '発言', '続き']);
   });
   it('日付が変わると、線を入れて続きにしない', () => {
     expect(shape([say(at('23:59', 27), 'kuro'), say(at('00:01'), 'kuro')])).toEqual([

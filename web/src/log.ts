@@ -4,8 +4,8 @@ import type { Conversation, Message, Settings } from './types';
 export type Item =
   | { type: 'day'; key: string; text: string }
   | { type: 'unread'; key: string }
-  | { type: 'message'; key: string; message: Message; cont: boolean } // cont は、同じ人の続き
-  | { type: 'moves'; key: string; messages: Message[] }; // 続いた入退室
+  | { type: 'message'; key: string; message: Message; cont: boolean } // cont は、同じ人の続きか、続いた出来事
+  | { type: 'moves'; key: string; messages: Message[]; cont: boolean }; // 続いた入退室
 
 const contGap = 5 * 60 * 1000;
 
@@ -17,36 +17,40 @@ const isMove = (m: Message) =>
 export function arrange(messages: Message[], unreadAfter: number | null): Item[] {
   const items: Item[] = [];
   let day = '';
-  let speaker: Message | null = null; // 直前の行が人の発言なら、その発言
+  let prev: Message | null = null; // すぐ上の行。間に線があれば null
   let lined = unreadAfter === null;
   for (const m of messages) {
     const today = dayText(m.time);
     if (today !== day) {
       items.push({ type: 'day', key: `day${m.id}`, text: today });
       day = today;
-      speaker = null;
+      prev = null;
     }
     if (!lined && m.id > (unreadAfter as number) && isSpeech(m) && !m.self) {
       if (items.some((i) => i.type !== 'day')) items.push({ type: 'unread', key: 'unread' });
       lined = true;
-      speaker = null;
+      prev = null;
     }
-    if (isMove(m)) {
-      const last = items.at(-1);
-      if (last?.type === 'moves') {
-        last.messages.push(m);
-      } else {
-        items.push({ type: 'moves', key: `m${m.id}`, messages: [m] });
-      }
-      speaker = null;
+    const last = items.at(-1);
+    if (isMove(m) && last?.type === 'moves') {
+      last.messages.push(m);
       continue;
     }
-    const cont =
-      speaker !== null && isSpeech(m) && speaker.nick === m.nick && m.time - speaker.time <= contGap;
-    items.push({ type: 'message', key: `m${m.id}`, message: m, cont });
-    speaker = isSpeech(m) ? m : null;
+    const cont = prev !== null && follows(prev, m);
+    items.push(
+      isMove(m)
+        ? { type: 'moves', key: `m${m.id}`, messages: [m], cont }
+        : { type: 'message', key: `m${m.id}`, message: m, cont },
+    );
+    prev = m;
   }
   return items;
+}
+
+/** すぐ上の行と、続けて見せるか */
+function follows(prev: Message, m: Message): boolean {
+  if (!isSpeech(m) || !isSpeech(prev)) return isSpeech(m) === isSpeech(prev);
+  return prev.nick === m.nick && m.time - prev.time <= contGap;
 }
 
 /** 入退室などの出来事を、文にする */

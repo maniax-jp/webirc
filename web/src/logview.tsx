@@ -1,5 +1,5 @@
 // 発言の欄。下端を基準に積んでいくので、上に過去の発言を足しても、見ている位置は動かない
-import { Component, createRef } from 'preact';
+import { Component, type ComponentChildren, createRef } from 'preact';
 import { ignore } from './api';
 import { nickColor } from './format';
 import { arrange, clock, describe, type Item, isSpeech } from './log';
@@ -125,11 +125,9 @@ export class LogView extends Component<Props, { bottom: boolean }> {
             {log.older && <p class="more">読み込んでいます…</p>}
             {withReplies(items, replies, last).map((i) =>
               i.type === 'reply' ? (
-                <div key={i.key} class="m sys reply">
-                  <time>{clock(i.reply.time)}</time>
-                  <span class="who" />
-                  <p>{i.reply.text}</p>
-                </div>
+                <Event key={i.key} time={i.reply.time} cont={i.cont} kind="reply">
+                  {i.reply.text}
+                </Event>
               ) : i.type === 'message' ? (
                 <Row
                   key={i.key}
@@ -158,7 +156,7 @@ export class LogView extends Component<Props, { bottom: boolean }> {
   }
 }
 
-type Shown = Item | { type: 'reply'; key: string; reply: Reply };
+type Shown = Item | { type: 'reply'; key: string; reply: Reply; cont: boolean };
 
 /** 命令への返事を、届いたときの位置に入れる */
 function withReplies(items: Item[], replies: Reply[], last: number): Shown[] {
@@ -167,7 +165,7 @@ function withReplies(items: Item[], replies: Reply[], last: number): Shown[] {
   let next = 0;
   const until = (id: number) => {
     for (let r = replies[next]; r && r.after < id; r = replies[++next]) {
-      shown.push({ type: 'reply', key: `r${r.key}`, reply: r });
+      shown.push({ type: 'reply', key: `r${r.key}`, reply: r, cont: shown.at(-1)?.type === 'reply' });
     }
   };
   for (const item of items) {
@@ -188,14 +186,30 @@ function Line({ item }: { item: Exclude<Item, { type: 'message' }> }) {
     case 'moves': {
       const first = item.messages[0] as Message;
       return (
-        <div class="m sys" data-id={first.id}>
-          <time>{clock(first.time)}</time>
-          <span class="who" />
-          <p>{item.messages.map(describe).join('、')}</p>
-        </div>
+        <Event time={first.time} cont={item.cont} id={first.id}>
+          {item.messages.map(describe).join('、')}
+        </Event>
       );
     }
   }
+}
+
+/** 発言ではない行: 入退室、モードの変更、命令への返事など */
+function Event(props: {
+  time: number;
+  cont: boolean; // すぐ上の行も出来事で、続けて見せる
+  id?: number;
+  kind?: string;
+  children: ComponentChildren;
+}) {
+  const names = ['m', 'sys', !props.cont && 'first', props.kind];
+  return (
+    <div class={names.filter(Boolean).join(' ')} data-id={props.id}>
+      <time>{clock(props.time)}</time>
+      <span class="who" />
+      <p>{props.children}</p>
+    </div>
+  );
 }
 
 interface RowProps {
@@ -217,13 +231,9 @@ class Row extends Component<RowProps> {
   override render({ message: m, cont, words, found }: RowProps) {
     if (!isSpeech(m)) {
       return (
-        <div class={found ? 'm sys found' : 'm sys'} data-id={m.id}>
-          <time>{clock(m.time)}</time>
-          <span class="who" />
-          <p>
-            <Body text={describe(m)} />
-          </p>
-        </div>
+        <Event time={m.time} cont={cont} id={m.id} kind={found ? 'found' : undefined}>
+          <Body text={describe(m)} />
+        </Event>
       );
     }
     const names = ['m', cont ? 'cont' : 'first', `k-${m.kind}`];

@@ -146,7 +146,10 @@ export function plain(body: string): string {
 
 /** nick ごとに決まった色の番号(1〜6)を返す */
 export function nickColor(nick: string): number {
-  let h = 0;
-  for (const c of nick.toLowerCase()) h = (h * 31 + (c.codePointAt(0) as number)) >>> 0;
-  return (h % 6) + 1;
+  let h = 3034; // よくある名前で、色が偏らなかった値
+  for (const c of nick.toLowerCase()) h = Math.imul(h ^ (c.codePointAt(0) as number), 0x01000193);
+  // 似た名前でも違う色になるように、よくかき混ぜる
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h ^= h >>> 13;
+  return ((h >>> 0) % 6) + 1;
 }
