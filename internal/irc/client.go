@@ -64,7 +64,7 @@ type Channel struct {
 	Key  string
 }
 
-// Event は、Client から知らせる出来事。Status、Online、Offline、Received、Sent、Dropped のどれか。
+// Event は、Client から知らせる出来事。Status、Online、Offline、Received、Sent のどれか。
 type Event any
 
 // State は、接続の状況。
@@ -86,7 +86,8 @@ type (
 	}
 	// Online は、名乗りが済んで、話せるようになったことを知らせる。
 	Online struct{ Nick string }
-	// Offline は、話せる状態だった接続が切れたことを知らせる。
+	// Offline は、話せる状態だった接続が切れたことを知らせる。Send で頼まれた行のうち、
+	// これより前に Sent で知らせていないものは、送っていない。
 	Offline struct{ Reason string }
 	// Received は、サーバから 1 行届いたことを知らせる。
 	Received struct {
@@ -98,8 +99,6 @@ type (
 		Ref  string
 		Time time.Time
 	}
-	// Dropped は、Send で頼まれた行を、送る前に接続が切れたことを知らせる。
-	Dropped struct{ Ref string }
 )
 
 type outgoing struct {
@@ -143,7 +142,7 @@ func NewClient(cfg Config, emit func(Event)) *Client {
 }
 
 // Send は、行を順番待ちに入れる。続けて送りすぎないように間隔をあけて送る。
-// つながっていなければ、何もせずに false を返す。ref が空でなければ、結果を Sent か Dropped で知らせる。
+// つながっていなければ、何もせずに false を返す。ref が空でなければ、送ったときに Sent で知らせる。
 func (c *Client) Send(line, ref string) bool {
 	return c.whenOnline(func() { c.queue = append(c.queue, outgoing{line, ref}) })
 }
@@ -280,18 +279,12 @@ func (c *Client) open(ctx context.Context, server string, patience time.Duration
 	}, nil
 }
 
-// closeSession は、接続を閉じ、送れなかった行を知らせる。
+// closeSession は、接続を閉じる。送れなかった行は、つなぎ直した後には送らない。
 func (c *Client) closeSession(s *session, err error) {
 	s.conn.Close()
 	c.mu.Lock()
-	rest := c.queue
 	c.online, c.queue, c.joins, c.manualNick = false, nil, nil, ""
 	c.mu.Unlock()
-	for _, o := range rest {
-		if o.ref != "" {
-			c.emit(Dropped{Ref: o.ref})
-		}
-	}
 	if s.online {
 		c.log.Info("切断", "接続先", s.server, "理由", describe(err))
 		c.emit(Offline{Reason: describe(err)})

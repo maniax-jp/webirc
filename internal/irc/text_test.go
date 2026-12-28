@@ -146,6 +146,9 @@ func TestUnsendable(t *testing.T) {
 	if got, want := JIS.Unsendable("おめでとう♥♥🎉 👍🏽 10〜20 ①髙"), []string{"♥", "🎉", "👍🏽"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
+	if got, want := JIS.ReplaceUnsendable("10〜20時 ♥👍🏽です"), "10〜20時 〓〓です"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
 	if got := UTF8.Unsendable("おめでとう♥🎉"); got != nil {
 		t.Errorf("UTF-8 ではすべて送れる: %q", got)
 	}

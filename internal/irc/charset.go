@@ -205,9 +205,19 @@ func (c Charset) Unsendable(text string) []string {
 	return list
 }
 
-// Replaceable は、送れない文字を「〓」に置き換えた文を返す。
-func (c Charset) Replaceable(text string) string {
-	return c.Decode(c.Encode(text))
+// ReplaceUnsendable は、送れない文字だけを「〓」に置き換えた文を返す。
+func (c Charset) ReplaceUnsendable(text string) string {
+	if c == UTF8 {
+		return text
+	}
+	var b strings.Builder
+	for cluster := range clusters(text) {
+		if !canEncodeJIS(prepareJIS(cluster)) {
+			cluster = "〓"
+		}
+		b.WriteString(cluster)
+	}
+	return b.String()
 }
 
 // prepareJIS は、JIS で送れる形に寄せる。「か」と濁点に分かれた文字は 1 文字にまとめる。

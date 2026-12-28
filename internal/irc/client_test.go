@@ -527,8 +527,8 @@ func TestBrokenLines(t *testing.T) {
 	})
 }
 
-// 接続が切れたら、順番待ちだった発言を「送れなかった」と知らせる。つながる前は受け付けない。
-func TestDropped(t *testing.T) {
+// 接続が切れたら、順番待ちだった行は送らず、送ったとも知らせない。つながる前は受け付けない。
+func TestUnsentLines(t *testing.T) {
 	bubble(t, baseConfig(), func(t *testing.T, f *fixture) {
 		if f.client.Send("PRIVMSG #a x", "早すぎる") {
 			t.Error("つながる前に受け付けた")
@@ -545,15 +545,20 @@ func TestDropped(t *testing.T) {
 		}
 		c.Send("ERROR :Closing Link (試験)")
 		c.Close()
-		var dropped []string
-		for len(dropped) < 2 {
-			dropped = append(dropped, wait[irc.Dropped](t, f).Ref)
+		var sent []string
+		for reason := ""; reason == ""; {
+			switch e := (<-f.events).(type) {
+			case irc.Sent:
+				sent = append(sent, e.Ref)
+			case irc.Offline:
+				reason = e.Reason
+				if reason != "サーバに切断されました: Closing Link (試験)" {
+					t.Errorf("理由が違う: %q", reason)
+				}
+			}
 		}
-		if !slices.Equal(dropped, []string{"6", "7"}) {
-			t.Errorf("送れなかった発言: %q", dropped)
-		}
-		if e := wait[irc.Offline](t, f); e.Reason != "サーバに切断されました: Closing Link (試験)" {
-			t.Errorf("理由が違う: %q", e.Reason)
+		if !slices.Equal(sent, []string{"0", "1", "2", "3", "4", "5"}) {
+			t.Errorf("切れる前に送った行: %q", sent)
 		}
 		// つなぎ直した後に、前の発言を送らない
 		c = f.Accept()
