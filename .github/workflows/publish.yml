@@ -1,0 +1,111 @@
+# main に入るたびに検査とテストを行い、すべて通ったときだけ、試したものと同じイメージを公開する
+name: 検査と公開
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 検査とテスト
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27'
+          cache-dependency-path: |
+            go.sum
+            tools/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            e2e/package-lock.json
+      - name: 検査と、部品・サーバのテスト
+        run: make check
+
+      - uses: docker/setup-buildx-action@v4
+      - name: 版の名前を決める
+        id: version
+        run: echo "name=$(TZ=Asia/Tokyo date +%Y%m%d)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: イメージを作る
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: webirc:dev
+          build-args: VERSION=${{ steps.version.outputs.name }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.name }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: 通しのテスト
+        run: e2e/run.sh
+        env:
+          BUILDX_BUILDER: default # テスト用の大きなイメージを、作り直さずにそのまま使う
+      - name: 失敗したときの記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: e2e/results
+          retention-days: 7
+
+      - name: 試したイメージを、公開する処理に渡す
+        if: github.ref == 'refs/heads/main'
+        run: docker save webirc:dev | gzip > "$RUNNER_TEMP/webirc.tar.gz"
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: image
+          path: ${{ runner.temp }}/webirc.tar.gz
+          compression-level: 0
+          retention-days: 1
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+
+  publish:
+    name: 公開
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: イメージを登録する
+        run: |
+          docker load < webirc.tar.gz
+          for tag in "$VERSION" latest; do
+            docker tag webirc:dev "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done

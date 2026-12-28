@@ -1,0 +1,19 @@
+# webirc を動かす。先に、このファイルと同じ場所に config と data のフォルダを作り、
+# config/config.yaml を置いておく(見本は config.example.yaml)
+services:
+  webirc:
+    image: ghcr.io/maniax-jp/webirc:latest
+    container_name: webirc
+    user: "1000:1000"                    # data に書き込める利用者
+    ports:
+      - "127.0.0.1:8080:8080"            # このサーバの中(nginx)からだけ接続できる
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./config:/config:ro              # フォルダごと渡す。ファイルだけだと、置き換えた内容が中から見えない
+      - ./data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    stop_grace_period: 15s
+    restart: always

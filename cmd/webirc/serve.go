@@ -95,7 +95,7 @@ func healthcheck(configPath string) error {
 	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
 		host = "127.0.0.1"
 	}
-	client := http.Client{Timeout: 5 * time.Second}
+	client := http.Client{Timeout: 8 * time.Second} // サーバは、書き込めないことを 3 秒で判断する
 	response, err := client.Get("http://" + net.JoinHostPort(host, port) + cfg.Web.BasePath + "healthz")
 	if err != nil {
 		return err

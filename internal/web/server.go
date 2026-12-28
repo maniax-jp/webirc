@@ -201,7 +201,7 @@ func readBody(w http.ResponseWriter, r *http.Request, value any) error {
 
 // health は、動いているかを答える。データベースに書けなければ異常とみなす。
 func (s *Server) health(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
 	if err := s.store.Check(ctx); err != nil {
 		s.log.Error("データベースに書き込めない", "理由", err)

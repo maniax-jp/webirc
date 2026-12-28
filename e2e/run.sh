@@ -4,8 +4,8 @@
 # ALONE=1 を付けると、--project=alone のテストだけを動かせる。
 set -eu
 cd "$(dirname "$0")"
-UID="$(id -u)" GID="$(id -g)" DOCKER_GID="$(stat -c %g /var/run/docker.sock)" HOST_DIR="$PWD"
-export UID GID DOCKER_GID HOST_DIR
+UID="$(id -u)" GID="$(id -g)" DOCKER_GID="$(stat -c %g /var/run/docker.sock)" HOST_DIR="$PWD" ROOT_DIR="$(dirname "$PWD")"
+export UID GID DOCKER_GID HOST_DIR ROOT_DIR
 image="${WEBIRC_IMAGE:-webirc:dev}"
 compose() { docker compose --progress quiet "$@"; }
 

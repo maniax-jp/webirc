@@ -22,4 +22,5 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}"
 FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=server /webirc /webirc
 EXPOSE 8080
+HEALTHCHECK --interval=1m --timeout=10s --start-period=30s --start-interval=1s CMD ["/webirc", "healthcheck"]
 ENTRYPOINT ["/webirc"]
