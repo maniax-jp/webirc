@@ -601,7 +601,6 @@ time,
   background: none;
   line-height: inherit;
   resize: none;
-  overflow-y: auto;
   outline: 0;
 }
 .compose small {

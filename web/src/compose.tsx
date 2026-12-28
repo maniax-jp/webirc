@@ -50,12 +50,15 @@ export function Compose({ conv }: { conv: Conversation }) {
     remember(draft, next); // 閉じても、書きかけの文が残る
   };
 
-  // 行数に合わせて、欄の高さを変える
+  // 行数に合わせて、欄の高さを変える。スクロールバーは、上限に届いて、入りきらないときだけ出す。
+  // 高さは整数でしか測れず、画面の倍率によっては 1 px 足りないので、いつも出せるようにしておくと、空の欄にも出る
   useLayoutEffect(() => {
     const f = field.current;
     if (!f) return;
+    f.style.overflowY = 'hidden';
     f.style.height = 'auto';
-    f.style.height = `${f.scrollHeight + f.offsetHeight - f.clientHeight}px`;
+    f.style.height = `${f.scrollHeight}px`;
+    if (f.scrollHeight > f.clientHeight + 1) f.style.overflowY = 'auto';
   }, [text]);
 
   /** start から end までを nick に置き換え、その後ろにカーソルを置く。その位置を返す */
@@ -86,6 +89,15 @@ export function Compose({ conv }: { conv: Conversation }) {
   const offer = () => {
     if (touch) setCaret(field.current?.selectionStart ?? null);
   };
+
+  // iOS は、触れた欄を見せようとしてページを押し上げ、画面全体が一瞬ずれる。押し上げないように頼んで、こちらで欄に入る。
+  // 文が書いてあるときは、触れた位置にカーソルを置けるように、iOS に任せる
+  const enter = (e: Event) => {
+    if (!touch || text || document.activeElement === field.current) return;
+    e.preventDefault();
+    field.current?.focus({ preventScroll: true });
+  };
+
   // 候補を押したときに、押した瞬間に消えて反応しなくなることがないように、少し待つ
   const hideOffered = () => {
     setTimeout(() => {
@@ -181,6 +193,7 @@ export function Compose({ conv }: { conv: Conversation }) {
             change(e.currentTarget.value);
             if (!e.isComposing) offer();
           }}
+          onMouseDown={enter}
           onCompositionEnd={offer}
           onBlur={hideOffered}
           onKeyDown={keydown}

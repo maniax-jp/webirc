@@ -63,6 +63,34 @@ test('T115 キーボードが出ている間は、見出しから入力欄まで
   await expect.poll(() => ends(phone)).toEqual([0, height]);
 });
 
+test('T115 空の入力欄に触れたときは、iOS にページを押し上げさせない', async ({ room, phone }) => {
+  // 押し上げるかどうかは、欄に入るときの preventScroll で決まる(WebKit の _zoomToRevealFocusedElement)
+  await phone.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (options) {
+      document.body.dataset.entered = JSON.stringify(options ?? null);
+      focus.call(this, options);
+    };
+  });
+  await openRoom(phone, room);
+  const field = phone.getByRole('textbox');
+  const entered = () => phone.evaluate(() => document.body.dataset.entered);
+  await field.tap();
+  await expect(field).toBeFocused();
+  expect(await entered()).toBe('{"preventScroll":true}');
+  await phone.keyboard.type('書きかけの文');
+  await expect(field).toHaveValue('書きかけの文');
+
+  // 文があるときは、触れた位置にカーソルを置けるように、iOS に任せる
+  await field.blur();
+  await phone.evaluate(() => delete document.body.dataset.entered);
+  await field.tap({ position: { x: 16, y: 20 } });
+  await expect(field).toBeFocused();
+  expect(await entered()).toBeUndefined();
+  await phone.keyboard.type('短い');
+  await expect(field).toHaveValue('短い書きかけの文');
+});
+
 test('T115 キーボードを閉じても押し上げたままのときは、元に戻す', async ({ room, phone }) => {
   await openRoom(phone, room);
   await phone.getByRole('textbox').tap();

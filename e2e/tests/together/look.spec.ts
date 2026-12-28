@@ -1,5 +1,5 @@
 // 端末ごとの見た目: 明るさと密度
-import type { Page } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { arrived, expect, openRoom, said, site, test, unique } from '../../lib/site.ts';
 
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -270,6 +270,32 @@ test('T69 高密度にすると、見本と同じ会話で、iPhone に 24 件�
 
     expect(await count('標準'), `${kind} を標準に戻した後`).toBe(standard);
     await page.close();
+  }
+});
+
+test('T118 画面の倍率がいくつでも、入力欄のスクロールバーは、入りきらないときだけ出る', async ({
+  room,
+  session,
+}) => {
+  // 端数の出る倍率は、端末を真似る設定では再現しない。起動の引数で変える
+  for (const scale of [1, 1.6, 1.8, 2.2]) {
+    const browser = await chromium.launch({
+      channel: 'chromium',
+      args: ['--ignore-certificate-errors', `--force-device-scale-factor=${scale}`, '--window-size=1280,900'],
+      ignoreDefaultArgs: ['--hide-scrollbars'],
+    });
+    const context = await browser.newContext({ viewport: null, storageState: session });
+    const page = await context.newPage();
+    await openRoom(page, room);
+    const field = page.locator('.compose textarea');
+    const bar = () => field.evaluate((f: HTMLTextAreaElement) => f.offsetWidth - f.clientWidth);
+    for (const lines of [0, 1, 2, 3, 4, 5, 6]) {
+      await field.fill(Array(lines).fill('行').join('\n'));
+      expect(await bar(), `${scale} 倍、${lines} 行`).toBe(0);
+    }
+    await field.fill(Array(9).fill('行').join('\n'));
+    expect(await bar(), `${scale} 倍、9 行`).toBeGreaterThan(0);
+    await browser.close();
   }
 });
 
