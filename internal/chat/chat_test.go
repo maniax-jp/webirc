@@ -373,7 +373,7 @@ func TestMembers(t *testing.T) {
 func TestUnread(t *testing.T) {
 	play(t, testConfig(networkConfig("main", "#a", "#b")), func(t *testing.T, w *world) {
 		c := w.connect("main")
-		if _, err := w.hub.SetSettings(Settings{Keywords: []string{"たろう"}}); err != nil {
+		if _, err := w.hub.ChangeSettings(SettingsChange{Keywords: &[]string{"たろう"}}); err != nil {
 			t.Fatal(err)
 		}
 		c.Send(":kuro!~k@h PRIVMSG #a :一", ":kuro!~k@h NOTICE #a :二", ":kuro!~k@h PRIVMSG #a :たろう、三",
@@ -443,7 +443,7 @@ func TestKeywords(t *testing.T) {
 	cfg := testConfig(networkConfig("main", "#a"))
 	play(t, cfg, func(t *testing.T, w *world) {
 		c := w.connect("main")
-		w.hub.SetSettings(Settings{Keywords: []string{"aoi"}})
+		w.hub.ChangeSettings(SettingsChange{Keywords: &[]string{"aoi"}})
 		c.Send(":kuro!~k@h NOTICE #a :aoi", ":kuro!~k@h PRIVMSG #a :\x01ACTION aoi\x01", ":kuro!~k@h PRIVMSG #a :aoi さん")
 		w.send(w.conv("main", "#a").ID, "aoi です", "x")
 		synctest.Wait()

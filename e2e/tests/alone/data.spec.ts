@@ -4,6 +4,7 @@ import {
   compose,
   docker,
   expect,
+  hide,
   openRoom,
   otherSite,
   password,
@@ -66,6 +67,17 @@ test('T48 過去ログを取り込むと、会話の上に続きが出て、入�
       '/import',
     ]);
 
+  // 取り込む前から使っている端末。会話の最初まで読み込んだことが、端末に残っている
+  const pc = await open('pc');
+  await pc.goto(otherSite);
+  await pc.getByLabel('パスワード').fill(password);
+  await pc.getByRole('button', { name: 'ログイン' }).click();
+  await pc.locator('.row', { hasText: '#雑談' }).click();
+  await expect(pc.locator('.log')).toBeVisible();
+  await hide(pc, true); // 端末に保存させる
+  await pc.waitForTimeout(500);
+  await pc.goto('about:blank');
+
   expect(run).toThrow('ほかの webirc が同じデータを使っています'); // 動いている間は取り込まない
   docker('stop', 'webirc2');
   let printed = '';
@@ -77,10 +89,7 @@ test('T48 過去ログを取り込むと、会話の上に続きが出て、入�
   }
   expect(printed).toContain('取り込みました: 4 行、会話 2 件(2019-12-31 〜 2020-01-01)');
 
-  const pc = await open('pc');
   await pc.goto(otherSite);
-  await pc.getByLabel('パスワード').fill(password);
-  await pc.getByRole('button', { name: 'ログイン' }).click();
   await pc.locator('.row', { hasText: '#雑談' }).click();
   await expect(said(pc, '去年の発言')).toBeAttached();
   await expect(said(pc, '返事')).toBeAttached();
@@ -88,6 +97,9 @@ test('T48 過去ログを取り込むと、会話の上に続きが出て、入�
   const { messages, convs } = await second.call<Found>('GET', `search?q=${word}`);
   const [found] = messages as [Found['messages'][0]];
   expect(convs[found.conv]).toMatchObject({ network: 'main', name: '#なくなった', kind: 'channel' });
+  await pc.goto(`${otherSite}#/c/${found.conv}/${found.id}`); // 探した結果から開く
+  await expect(pc.locator('.m.found p')).toHaveText(`${word} の話`);
+  await expect(pc.locator('.m.found')).toBeInViewport();
 });
 
 test('T51 動かしたまま作った写しで起動すると、発言と設定がそろっている', async ({

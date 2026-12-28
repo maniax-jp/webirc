@@ -363,12 +363,12 @@ func (s *Server) settings(w http.ResponseWriter, _ *http.Request, _ *store.Sessi
 	return ok(w, snapshot.Settings)
 }
 
-func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
-	var body chat.Settings
+func (s *Server) changeSettings(w http.ResponseWriter, r *http.Request, _ *store.Session) error {
+	var body chat.SettingsChange
 	if err := readBody(w, r, &body); err != nil {
 		return err
 	}
-	saved, err := s.hub.SetSettings(body)
+	saved, err := s.hub.ChangeSettings(body)
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Importer は、過去の発言をまとめて入れる。番号は負の数を、入れた順に振る。
@@ -29,7 +30,19 @@ func (s *Store) Import(most int64, run func(*Importer) error) error {
 	if err := run(&Importer{tx: tx, insert: tx.Stmt(s.insert), nextID: -most}); err != nil {
 		return err
 	}
+	if err := saveSetting(tx, importedName, time.Now().UnixMilli()); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+const importedName = "imported"
+
+// Imported は、最後に過去の発言を取り込んだ時刻(UNIX 時刻のミリ秒)を返す。取り込むたびに番号が変わるので、
+// 画面は、この時刻が変わっていたら、端末に残してある発言を捨てる。取り込んでいなければ 0 を返す。
+func (s *Store) Imported() (at int64, err error) {
+	_, err = s.Setting(importedName, &at)
+	return at, err
 }
 
 // AddMessage は、発言を入れ、番号を m.ID に入れる。古い順に呼ぶ。

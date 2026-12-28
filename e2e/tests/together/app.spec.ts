@@ -67,8 +67,27 @@ const kept = (context: BrowserContext, url: string) =>
     return JSON.stringify([saved, local]);
   }, new URL(url).pathname);
 
+declare global {
+  interface Window {
+    opened?: IDBDatabase[]; // 開いたことのある、端末の保存場所
+  }
+}
+const closeKept = () => {
+  for (const db of window.opened ?? []) db.close();
+};
+
 test('T99 ログアウトすると、端末に保存した発言が消える', async ({ kuro, room, open }) => {
   const page = await open('pc', { storageState: undefined });
+  await page.addInitScript(() => {
+    const { open } = IDBFactory.prototype;
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args);
+      request.addEventListener('success', () => {
+        window.opened = [...(window.opened ?? []), request.result];
+      });
+      return request;
+    };
+  });
   await page.goto(site);
   await page.getByLabel('パスワード').fill('まちがい');
   await page.getByRole('button', { name: 'ログイン' }).click();
@@ -81,6 +100,11 @@ test('T99 ログアウトすると、端末に保存した発言が消える', a
   await page.locator('.compose textarea').fill('書きかけの秘密');
   await expect.poll(() => kept(page.context(), site)).toContain('秘密の話');
   expect(await kept(page.context(), site)).toContain('書きかけの秘密');
+  // iOS は、アプリが裏に回っている間に、保存する場所を閉じることがある。開き直して、保存を続ける
+  await page.evaluate(closeKept);
+  kuro.say(room.name, '閉じられた後の話');
+  await expect.poll(() => kept(page.context(), site)).toContain('閉じられた後の話');
+  await page.evaluate(closeKept);
 
   await page.goto(`${site}#/settings`);
   await page.getByRole('button', { name: 'この端末からログアウト' }).click();

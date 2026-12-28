@@ -113,7 +113,7 @@ export function List() {
 /** 一覧の並べ方を変える。すべての端末に効く */
 export function setOrder(order: Settings['order']): void {
   settings.value = { ...settings.value, order };
-  call('PUT', 'settings', settings.value).catch(ignore); // 届かなければ、つなぎ直したときに元に戻る
+  call('PATCH', 'settings', { order }).catch(ignore); // 届かなければ、つなぎ直したときに元に戻る
 }
 
 /** 会話名の横に付ける説明。1 つ目のネットワークのチャンネルには付けない */

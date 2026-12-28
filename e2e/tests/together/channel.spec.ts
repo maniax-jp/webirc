@@ -156,6 +156,15 @@ test('T67 トピックを変える。権限がなければ、理由が出る', a
   await expect(pc.locator('.head .topic')).toHaveText('今日の話題 https://example.com/a');
   expect(await kuro.wait(/ TOPIC /)).toMatch(/ :今日の話題 https:\/\/example\.com\/a$/);
 
+  // 書いている間に、ほかの人が変えても、書いた文は残る
+  await change.tap();
+  await phone.locator('textarea').fill('書いている途中');
+  kuro.send(`TOPIC ${room.name} :先に変えた`);
+  await expect(pc.locator('.head .topic')).toHaveText('先に変えた');
+  await expect(phone.locator('textarea')).toHaveValue('書いている途中');
+  await phone.getByRole('button', { name: 'やめる' }).tap();
+  await expect(phone.locator('.full-topic')).toHaveText('先に変えた');
+
   // kuro が作ったチャンネルでは、オペだけがトピックを変えられるようにしておく
   const name = unique('#ops');
   await kuro.join(name);

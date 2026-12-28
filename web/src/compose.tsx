@@ -15,21 +15,28 @@ const roomForHint = 30; // これより長い文を書いている間は、操�
 
 const countLines = (text: string) => text.split('\n').filter((l) => l.trim()).length;
 
-/** 入力欄に文を入れる。会話の画面が開いているときだけ働く */
-export let putBack: (text: string) => void = () => {};
+const draftOf = (conv: number) => `draft:${conv}`;
+let refill: () => void = () => {}; // 開いている入力欄に、残してある文を出す
+
+/** 送れなかった文を、書きかけの文の前に戻す。入力欄のない画面なら、次に会話を開いたときに出る */
+export function putBack(conv: number, lost: string): void {
+  const rest = recall(draftOf(conv), '');
+  remember(draftOf(conv), rest ? `${lost}\n${rest}` : lost);
+  refill();
+}
 
 const sent = new Map<number, string>(); // 会話ごとの、最後に送った文
 
-/** 直前に送った文を返す。この画面から送っていなければ、読み込んである発言から探す */
+/** 直前に送った文を返す。この画面から送っていなければ、読み込んである発言から探す。NOTICE は、自動で投稿したタイトル */
 function lastSent(conv: number): string {
-  const m = store.logOf(conv).value?.messages.findLast((m) => m.self && isSpeech(m));
+  const m = store.logOf(conv).value?.messages.findLast((m) => m.self && isSpeech(m) && m.kind !== 'notice');
   const line = m && (m.kind === 'action' ? `/me ${m.body}` : m.body.replace(/^\//, '//'));
   return sent.get(conv) ?? line ?? '';
 }
 
 export function Compose({ conv }: { conv: Conversation }) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const draft = `draft:${conv.id}`;
+  const draft = draftOf(conv.id);
   const [text, setText] = useState(() => recall(draft, ''));
   const [confirming, setConfirming] = useState(false);
   const [caret, setCaret] = useState<number | null>(null); // ここまで打った nick の候補を、欄の上に出す
@@ -89,12 +96,12 @@ export function Compose({ conv }: { conv: Conversation }) {
   useEffect(() => {
     if (conv.kind === 'channel') store.refreshMembers(conv.id); // nick の補完に使う
     if (!touch) field.current?.focus(); // iPhone では、キーボードが勝手に開かないようにする
-    putBack = (lost) => {
-      change(lost + (recall(draft, '') ? `\n${recall(draft, '')}` : ''));
+    refill = () => {
+      change(recall(draft, ''));
       field.current?.focus();
     };
     return () => {
-      putBack = () => {};
+      refill = () => {};
     };
   }, []);
 

@@ -99,7 +99,7 @@ func (s *Server) routes() []route {
 		{"GET api/search", s.search, false},
 
 		{"GET api/settings", s.settings, false},
-		{"PUT api/settings", s.saveSettings, false},
+		{"PATCH api/settings", s.changeSettings, false},
 
 		{"GET api/push/key", s.pushKey, false},
 		{"PUT api/push/subscription", s.subscribe, false},

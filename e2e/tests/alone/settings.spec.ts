@@ -51,11 +51,26 @@ test('T57 並び順を変えると、ほかの端末の一覧も同じ順にな�
   const first = phone.locator('.row').first();
   await expect(first).toContainText(room.name);
   await pc.goto(`${site}#/settings`);
+  await pc.getByLabel('キーワード').fill('たろう\n書いている途中');
+  // ほかの端末で変えたばかりの設定を、古い内容に戻さないように、変えた項目だけを送る
+  const sent = pc.waitForRequest((r) => r.method() === 'PATCH' && r.url().endsWith('/settings'));
   await pc.getByLabel('固定の順').check();
+  expect((await sent).postDataJSON()).toEqual({ order: 'fixed' });
   await expect(phone.getByRole('button', { name: '固定の順' })).toBeVisible();
   await expect(first).toContainText('#雑談'); // 設定ファイルの最初に書いてあるもの
   await pc.getByLabel('未読・新着順').check();
   await expect(first).toContainText(room.name);
+  // キーワードを書いている間に、ほかの端末でキーワードが変わっても、書いた文は残る
+  await api.call('PATCH', 'settings', { keywords: ['はなこ'] });
+  await phone.goto(`${site}#/settings`);
+  await expect(phone.getByLabel('キーワード')).toHaveValue('はなこ');
+  await expect(pc.getByLabel('キーワード')).toHaveValue('たろう\n書いている途中');
+  const saved = pc.waitForResponse((r) => r.url().endsWith('/settings'));
+  await pc.getByRole('button', { name: '保存する' }).click();
+  await saved;
+  await expect(phone.getByLabel('キーワード')).toHaveValue('たろう\n書いている途中');
+  await api.call('PATCH', 'settings', { keywords: ['たろう'] });
+  await expect(pc.getByLabel('キーワード')).toHaveValue('たろう');
 });
 
 test('接続の状況が出て、サーバからのお知らせを読める', async ({ phone }) => {

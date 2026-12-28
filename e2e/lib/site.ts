@@ -134,7 +134,7 @@ export const test = base.extend<Tools, Shared>({
       await request.post(`${site}api/login`, { data: { password } });
       // キーワードは全体の設定なので、どのテストでも同じものを使う
       const settings = { keywords: ['たろう'], stopwords: ['じろう'], order: 'recent' };
-      await request.put(`${site}api/settings`, { data: settings });
+      await request.patch(`${site}api/settings`, { data: settings });
       await use(await request.storageState());
       await request.dispose();
     },

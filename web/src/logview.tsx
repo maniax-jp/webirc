@@ -84,7 +84,10 @@ export class LogView extends Component<Props, { bottom: boolean }> {
       return;
     }
     const box = this.box.current;
-    if (this.props.pending.some((p) => !prev.pending.some((q) => q.id === p.id))) {
+    const [first, last] = [this.props.log.messages[0], prev.log.messages.at(-1)];
+    if (box && first && last && first.id > last.id) {
+      box.scrollTop = 0; // 読み直して、見ていた範囲と入れ替わった
+    } else if (this.props.pending.some((p) => !prev.pending.some((q) => q.id === p.id))) {
       this.toLatest(); // さかのぼっていても、いま送った発言を見せる
     } else if (box && anchor?.element.isConnected) {
       const moved = anchor.element.getBoundingClientRect().top - anchor.top;
@@ -113,8 +116,8 @@ export class LogView extends Component<Props, { bottom: boolean }> {
   }
 
   toLatest = (): void => {
+    if (this.box.current) this.box.current.scrollTop = 0;
     if (this.props.log.newer) this.props.onLatest();
-    else if (this.box.current) this.box.current.scrollTop = 0;
   };
 
   override render({ log, replies, pending, words, line, passed, target, nick, network, onEdit }: Props) {

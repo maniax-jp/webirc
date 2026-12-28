@@ -1,7 +1,18 @@
 // 途切れた通信からの復帰と、送信の確実さ
 import type { Page, Route } from '@playwright/test';
 import type { Line } from '../../lib/line.ts';
-import { arrived, expect, hide, openRoom, said, shown, test, texts } from '../../lib/site.ts';
+import {
+  type Api,
+  arrived,
+  expect,
+  hide,
+  openRoom,
+  said,
+  shown,
+  test,
+  texts,
+  unique,
+} from '../../lib/site.ts';
 
 const banner = 'サーバにつながりません';
 const failed = '送れませんでした';
@@ -93,6 +104,143 @@ test('T74 5,000 件たまった状態で開いても、2 秒以内に最新の�
   expect(await texts(phone)).toEqual(all);
 });
 
+/** サーバが数えている、会話の未読の数 */
+const unread = async (api: Api, room: { id: number }) =>
+  (await api.call<{ unread: number }>('GET', `conversations/${room.id}`)).unread;
+
+test('T74 離れている間に未読がたまりすぎても、未読の始まりから見せ、下まで見るまで既読にしない', async ({
+  kuro,
+  room,
+  api,
+  line,
+  open,
+}) => {
+  test.setTimeout(60_000);
+  // 縦に長い窓では、読み直した発言だけでは足りず、さらに前の読み込みも同時に始まる
+  const viewport = { width: 1280, height: 1800 };
+  const pc = await open('pc', { proxy: line.proxy, viewport, serviceWorkers: 'block' });
+  kuro.say(room.name, '離れる前');
+  await openRoom(pc, room);
+  await expect(said(pc, '離れる前')).toBeVisible();
+  await api.untilRead(room.id);
+  line.cut();
+  // ほかのチャンネルと合わせて 1,000 件を超えると、抜けた分は届かず、読み直しになる
+  const other = unique('#t');
+  const id = await api.join(other);
+  await kuro.join(other);
+  await kuro.flood(
+    other,
+    Array.from({ length: 800 }, (_, i) => `よそ ${i + 1}`),
+  );
+  const all = Array.from({ length: 300 }, (_, i) => `未読 ${i + 1}`);
+  await kuro.flood(room.name, all);
+  await arrived(api, room, '未読 300');
+  // 読み直しが 1 回失敗しても、やり直す
+  const latest = new RegExp(`/conversations/${room.id}/messages\\?limit=100$`);
+  await pc.route(latest, (route) => route.abort(), { times: 1 });
+  line.restore();
+  await pc.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(pc.locator('.newline + .m p')).toHaveText('未読 1', { timeout: 15_000 });
+  await expect(said(pc, '未読 1')).toBeInViewport();
+  await pc.waitForTimeout(500);
+  expect(await unread(api, room)).toBe(300);
+  await pc.getByRole('button', { name: '最新へ' }).click();
+  await api.untilRead(room.id);
+  expect(await texts(pc)).toEqual(['離れる前', ...all]);
+  await api.call('DELETE', `conversations/${id}`);
+});
+
+test('T74 読み込みに時間がかかっている間は、見えていても既読にしない', async ({ kuro, room, api, open }) => {
+  kuro.say(room.name, '読んだ発言');
+  await arrived(api, room, '読んだ発言');
+  await api.read(room.id);
+  await kuro.flood(
+    room.name,
+    Array.from({ length: 150 }, (_, i) => `未読 ${i + 1}`),
+  );
+  await arrived(api, room, '未読 150');
+  const phone = await open('phone', { serviceWorkers: 'block' });
+  const slow = async (route: Route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3_500));
+    await route.abort(); // 失敗して、少し後にやり直すことになる
+  };
+  await phone.route(/messages\?before=/, slow, { times: 1 });
+  await openRoom(phone, room); // 2 秒待ったら、読めている分だけで画面を出す
+  await expect(said(phone, '未読 150')).toBeInViewport();
+  await phone.waitForTimeout(500);
+  expect(await unread(api, room)).toBe(150);
+  await expect(said(phone, '未読 1')).toBeInViewport({ timeout: 10_000 });
+  await expect(phone.locator('.newline + .m p')).toHaveText('未読 1');
+  expect(await unread(api, room)).toBe(150);
+});
+
+test('T75 つなぎ直している途中でまた切れても、間の発言が抜けない', async ({
+  kuro,
+  room,
+  api,
+  line,
+  open,
+}) => {
+  const phone = await open('phone', { proxy: line.proxy });
+  await phone.addInitScript(() => {
+    // 2 回目につないだときは、最初の出来事(いまの状態)だけが届いたところで、切れたことにする
+    const original = window.fetch;
+    let count = 0;
+    window.fetch = async (input, init) => {
+      const response = await original(input, init);
+      if (!String(input).startsWith('api/events') || ++count !== 2 || !response.body) return response;
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let text = '';
+      while (!text.includes('\n\n')) text += (await reader.read()).value;
+      await reader.cancel();
+      return new Response(text.slice(0, text.indexOf('\n\n') + 2));
+    };
+  });
+  await openRoom(phone, room);
+  kuro.say(room.name, '切れる前');
+  await expect(said(phone, '切れる前')).toBeVisible();
+  line.cut();
+  kuro.say(room.name, '切れている間');
+  await arrived(api, room, '切れている間');
+  line.restore();
+  await phone.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(said(phone, '切れている間')).toBeVisible();
+  kuro.say(room.name, 'その後');
+  await expect(said(phone, 'その後')).toBeVisible();
+  expect(await texts(phone)).toEqual(['切れる前', '切れている間', 'その後']);
+});
+
+test('T75 退出したチャンネルを読んでいるときに切れても、読んでいるところが変わらない', async ({
+  kuro,
+  api,
+  line,
+  open,
+}) => {
+  const name = unique('#gone');
+  await kuro.join(name);
+  const id = await api.join(name);
+  await kuro.flood(
+    name,
+    Array.from({ length: 90 }, (_, i) => `昔の話 ${i + 1}`),
+  );
+  await arrived(api, { id }, '昔の話 90');
+  await api.call('DELETE', `conversations/${id}`);
+  const phone = await open('phone', { proxy: line.proxy });
+  await openRoom(phone, { id });
+  const row = said(phone, '昔の話 50');
+  await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await expect(row).toBeInViewport();
+  const place = await row.boundingBox();
+  line.cut();
+  await phone.waitForTimeout(500);
+  expect(await row.boundingBox()).toEqual(place);
+  line.restore();
+  await phone.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(phone.locator('.main > .notice')).toContainText('参加していません');
+  await phone.waitForTimeout(500);
+  expect(await row.boundingBox()).toEqual(place);
+});
+
 test('T75 つながらない間は、やり直し続け、つながっていないことを知らせる', async ({
   kuro,
   room,
@@ -161,6 +309,33 @@ test('T76 切れている間に送った発言は、消えずに残り、選ん�
   expect(await texts(phone)).toEqual(['あとで届く']);
   await phone.waitForTimeout(500);
   expect(kuro.heard(room.name)).toEqual(['あとで届く']);
+});
+
+test('T76 退出した会話に残った、送れなかった発言も、直すと書きかけとして残る', async ({
+  kuro,
+  room,
+  api,
+  line,
+  open,
+}) => {
+  const phone = await open('phone', { proxy: line.proxy });
+  await phone.clock.install();
+  await openRoom(phone, room);
+  line.cut();
+  await phone.locator('.compose textarea').fill('送れない話');
+  await phone.getByRole('button', { name: '送信' }).tap();
+  await expect(phone.locator('.pending')).toHaveCount(1);
+  await phone.clock.runFor(31_000);
+  await expect(phone.getByText(failed)).toBeVisible();
+  await api.call('DELETE', `conversations/${room.id}`);
+  line.restore();
+  await phone.evaluate(() => dispatchEvent(new Event('online')));
+  await expect(phone.locator('.compose')).toHaveCount(0); // 退出したので、読むだけの画面になる
+  await phone.getByRole('button', { name: '直す' }).tap();
+  await expect(phone.locator('.pending')).toHaveCount(0);
+  await phone.getByRole('button', { name: '参加' }).tap();
+  await expect(phone.locator('.compose textarea')).toHaveValue('送れない話');
+  expect(kuro.heard(room.name)).toEqual([]);
 });
 
 test('T76 一時的に切れただけなら、つながったときに、打った順に届く', async ({ kuro, room, line, open }) => {

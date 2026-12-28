@@ -51,7 +51,7 @@ func TestPushRules(t *testing.T) {
 		c := s.connect("#a")
 		d := s.loggedIn()
 		phone := d.register("https://push.example.com/1")
-		d.call("PUT", "api/settings", map[string]any{"keywords": []string{"たろう"}, "stopwords": []string{"ももたろう"}, "order": "recent"}, nil)
+		d.call("PATCH", "api/settings", map[string]any{"keywords": []string{"たろう"}, "stopwords": []string{"ももたろう"}, "order": "recent"}, nil)
 		say := func(lines ...string) []string {
 			c.Send(lines...)
 			return s.pushed(phone)

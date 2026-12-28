@@ -763,7 +763,8 @@ func TestReading(t *testing.T) {
 		c := s.connect("#a")
 		c.Send(":Taro!~taro@client.test JOIN #b")
 		d := s.loggedIn()
-		d.call("PUT", "api/settings", chat.Settings{Keywords: []string{"たろう"}, Order: "fixed"}, nil)
+		d.call("PATCH", "api/settings", chat.Settings{Keywords: []string{"たろう"}, Order: "recent"}, nil)
+		d.call("PATCH", "api/settings", map[string]string{"order": "fixed"}, nil) // 書かなかった項目は、そのまま残る
 		for i := range 20 {
 			c.Send(fmt.Sprintf(":kuro!~k@h PRIVMSG #a :%d 番", i))
 		}

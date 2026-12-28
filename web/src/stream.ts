@@ -2,7 +2,6 @@
 import { batch, effect, signal } from '@preact/signals';
 import { ignore, live, loggedOut } from './api';
 import * as outbox from './outbox';
-import { openConv } from './router';
 import * as store from './store';
 import type { State } from './types';
 
@@ -132,7 +131,8 @@ function receive(name: string, data: any): void {
       store.prefetch().catch(ignore);
       break;
     case 'gap':
-      store.applyGap(openConv.value).then(store.prefetch).catch(ignore);
+      store.applyGap();
+      store.prefetch().catch(ignore);
       break;
     case 'message':
       store.applyMessage(data);

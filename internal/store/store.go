@@ -167,12 +167,16 @@ func (s *Store) Setting(name string, value any) (bool, error) {
 }
 
 // SaveSetting は、設定を保存する。
-func (s *Store) SaveSetting(name string, value any) error {
+func (s *Store) SaveSetting(name string, value any) error { return saveSetting(s.w, name, value) }
+
+func saveSetting(db interface {
+	Exec(string, ...any) (sql.Result, error)
+}, name string, value any) error {
 	text, err := json.Marshal(value)
 	if err != nil {
 		return err
 	}
-	_, err = s.w.Exec(`INSERT INTO settings (name, value) VALUES (?, ?)
+	_, err = db.Exec(`INSERT INTO settings (name, value) VALUES (?, ?)
 		ON CONFLICT (name) DO UPDATE SET value = excluded.value`, name, string(text))
 	return err
 }

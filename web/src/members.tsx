@@ -103,7 +103,7 @@ export function Info({ id }: { id: number }) {
       <Head title={conv.name} sub={conv.network} />
       <div class="page">
         {problem && <p class="notice">{problem}</p>}
-        {channel && <Topic key={conv.topic} conv={conv} save={setTopic} />}
+        {channel && <Topic conv={conv} save={setTopic} />}
         <section>
           <NotifyLevel conv={conv} name="notify" />
         </section>

@@ -55,6 +55,7 @@ type Hub struct {
 	convs    map[int64]*conversation
 	subs     map[*Subscription]bool
 	settings Settings
+	imported int64            // 過去ログを取り込んだ時刻
 	sends    map[string]*send // 送っている途中の発言。画面が付けた識別子で引く
 	titles   int              // 調べている途中か、投稿を待っているタイトルの数
 	notices  int              // 自動処理で送った文の数。送るときの識別子に使う
@@ -88,6 +89,10 @@ func New(o Options) (*Hub, error) {
 	}
 	h.working, h.stop = context.WithCancel(context.Background())
 	if err := h.settings.load(h.store); err != nil {
+		return nil, err
+	}
+	var err error
+	if h.imported, err = h.store.Imported(); err != nil {
 		return nil, err
 	}
 	saved, err := h.store.Conversations()
@@ -420,11 +425,29 @@ func (s *Settings) matches(body string) bool {
 	return slices.ContainsFunc(s.Keywords, contains) && !slices.ContainsFunc(s.Stopwords, contains)
 }
 
-// SetSettings は、画面で変える設定を保存する。
-func (h *Hub) SetSettings(s Settings) (Settings, error) {
-	s.clean()
+// SettingsChange は、画面で変える設定のうち、変える項目。nil の項目は変えない。
+type SettingsChange struct {
+	Keywords  *[]string `json:"keywords"`
+	Stopwords *[]string `json:"stopwords"`
+	Order     *string   `json:"order"`
+}
+
+// ChangeSettings は、画面で変える設定を変えて保存する。
+func (h *Hub) ChangeSettings(change SettingsChange) (Settings, error) {
+	var s Settings
 	var err error
 	if doErr := h.do(func() {
+		s = h.settings
+		if change.Keywords != nil {
+			s.Keywords = *change.Keywords
+		}
+		if change.Stopwords != nil {
+			s.Stopwords = *change.Stopwords
+		}
+		if change.Order != nil {
+			s.Order = *change.Order
+		}
+		s.clean()
 		if err = h.store.SaveSetting(settingsName, s); err == nil {
 			h.settings = s
 			h.broadcast("settings", s)

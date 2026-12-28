@@ -37,7 +37,8 @@ export const badge = computed(() => {
 export interface Log {
   messages: Message[];
   older: boolean; // この前にもあるか
-  newer: boolean; // この後にもあるか。過去の発言から開いたときだけ true になる
+  // この後にもあるか。過去の発言から開いたときと、切れていた間の発言を読み直すまでの間だけ、true になる
+  newer: boolean;
 }
 
 /** 命令への返事。保存されないので、画面を開いている間だけ出す */
@@ -65,7 +66,9 @@ export const logOf = (id: number) => slot<Log | null>(logs, id, null);
 export const repliesOf = (id: number) => slot<Reply[]>(replies, id, []);
 export const membersOf = (id: number) => slot<Member[] | null>(members, id, null);
 
-let lastId = 0; // 受け取った最後の発言の番号
+let lastId = 0; // ここまでの発言は、読み込んである範囲に、抜けなく入っている
+let newestId = 0; // サーバにある、最後の発言の番号
+let imported = 0; // サーバが、過去ログを取り込んだ時刻
 export const lastReceived = () => lastId;
 
 let changed: (id: number) => void = () => {};
@@ -83,7 +86,10 @@ export function applyState(s: State): void {
     settings.value = s.settings;
     device.value = s.device;
     release.value = s.release;
-    lastId = s.lastId;
+    // lastId は、抜けていた発言を足してから進める。その前に切れても、次につないだときに受け取れる
+    newestId = s.lastId;
+    if (s.imported !== imported) discard(); // 取り込んだ発言が増えて、番号も変わった
+    imported = s.imported;
     // 参加者は、必要になったら読み直す
     for (const [id, m] of members) if (m.value) refreshMembers(id);
   });
@@ -96,16 +102,28 @@ export function applyMissed(list: Message[]): void {
     const byConv = Map.groupBy(list, (m) => m.conv);
     for (const [conv, messages] of byConv) append(conv, messages);
   });
+  lastId = newestId;
+  changed(0);
 }
 
-/** 抜けが多すぎて補えないとき。読み込んであった分は捨てて、読み直す */
-export async function applyGap(open: number): Promise<void> {
-  for (const [id, log] of logs) {
-    if (id === open || !log.value) continue;
-    log.value = null;
-    changed(id);
-  }
-  if (open) await loadLatest(open); // 読めるまでは、前の内容を出しておく
+/** 抜けが多すぎて補えないとき */
+export function applyGap(): void {
+  discard();
+  lastId = newestId;
+  changed(0);
+}
+
+/** 読み込んであった分を捨てる。開いている会話は、読み直せるまで、前の内容を出しておく */
+function discard(): void {
+  batch(() => {
+    for (const [id, log] of logs) {
+      if (!log.value) continue;
+      log.value = id === openConv.value ? { ...log.value, newer: true } : null;
+      changed(id);
+    }
+  });
+  // 途中の読み込みは、返事に抜けがあるかもしれないので、やり直す
+  for (const id of [...arriving.keys()]) loadLatest(id).catch(ignore);
 }
 
 function append(conv: number, messages: Message[]): void {
@@ -177,7 +195,7 @@ export function applyReply(e: { conv: number; time: number; text: string }): voi
 // ---- 読み込む ----
 
 const page = 100;
-const loading = new Set<number>();
+const extending = new Map<number, Promise<void>>(); // さらに前を読み込んでいる途中の会話
 const arriving = new Map<number, Message[]>(); // 最新の発言を読み込んでいる間に、届いた発言
 
 const newest = new Map<number, Promise<void>>(); // 会話ごとの、最後に始めた読み込み
@@ -207,31 +225,34 @@ async function load(id: number): Promise<void> {
   }
 }
 
-/** さらに前の発言を読み込む */
-export async function loadOlder(id: number, limit = page): Promise<void> {
-  const log = logOf(id);
-  const first = log.value?.messages[0];
-  if (!log.value?.older || !first || loading.has(id)) return;
-  loading.add(id);
-  try {
-    const got = await call<Page>('GET', `conversations/${id}/messages?before=${first.id}&limit=${limit}`);
-    // 待っている間に、読み直されて別の範囲になっていたら捨てる
-    if (log.value?.messages[0]?.id !== first.id) return;
-    log.value = { ...log.value, messages: [...got.messages, ...log.value.messages], older: got.older };
-  } finally {
-    loading.delete(id);
+/** さらに前の発言を読み込む。読み込んでいる途中なら、それが終わるのを待つ */
+export function loadOlder(id: number, limit = page): Promise<void> {
+  let work = extending.get(id);
+  if (!work) {
+    work = readOlder(id, limit).finally(() => extending.delete(id));
+    extending.set(id, work);
   }
+  return work;
 }
 
-const covers = (log: Log | null, id: number) => {
-  const { messages } = log ?? { messages: [] };
-  return messages.length > 0 && (messages[0] as Message).id <= id && id <= (messages.at(-1) as Message).id;
-};
+async function readOlder(id: number, limit: number): Promise<void> {
+  const log = logOf(id);
+  const first = log.value?.messages[0];
+  if (!log.value?.older || !first) return;
+  const got = await call<Page>('GET', `conversations/${id}/messages?before=${first.id}&limit=${limit}`);
+  // 待っている間に、読み直されて別の範囲になっていたら捨てる
+  if (log.value?.messages[0]?.id !== first.id) return;
+  log.value = { ...log.value, messages: [...got.messages, ...log.value.messages], older: got.older };
+}
+
+/** 会話の普段の範囲(最新の発言まで続いている分)が、読み込んであるか */
+export const isLoaded = (id: number) => logOf(id).value?.newer === false;
 
 /** 指定した発言が入る範囲を読み込む。最新の発言まで続いていれば、普段の範囲に含めて null を返す */
 export async function loadAround(id: number, message: number): Promise<Log | null> {
-  const latest = logOf(id);
-  if (covers(latest.value, message)) return null;
+  const { messages } = logOf(id).value ?? { messages: [] };
+  const [first, last] = [messages[0], messages.at(-1)];
+  if (isLoaded(id) && first && last && first.id <= message && message <= last.id) return null;
   const got = await call<Page>('GET', `conversations/${id}/messages?around=${message}&limit=${page}`);
   return joined(id, { messages: got.messages, older: got.older, newer: got.newer });
 }
@@ -244,11 +265,15 @@ export async function extend(id: number, log: Log, to: 'before' | 'after'): Prom
   return joined(id, { ...log, messages: [...log.messages, ...got.messages], newer: got.newer });
 }
 
-function joined(id: number, log: Log): Log | null {
+async function joined(id: number, log: Log): Promise<Log | null> {
+  if (!isLoaded(id)) await loadLatest(id);
   const latest = logOf(id);
-  const last = log.messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
-  if (log.newer && !covers(latest.value, last)) return log;
-  const rest = latest.value?.messages.filter((m) => m.id > last) ?? [];
+  const { messages } = latest.value ?? { messages: [] };
+  const [first, last, end] = [messages[0], messages.at(-1), log.messages.at(-1)];
+  if (!first || !last || !end) return null; // 発言がない
+  // 終わりが普段の範囲に入っていれば、つながっている。画面への知らせより先に、返事に入っていることもある
+  if (end.id < first.id || (log.newer && end.id > last.id)) return { ...log, newer: true };
+  const rest = messages.filter((m) => m.id > end.id);
   latest.value = { messages: [...log.messages, ...rest], older: log.older, newer: false };
   return null;
 }
@@ -304,7 +329,7 @@ export const networkOf = (c: Conversation) => networks.value.find((n) => n.name 
 // ---- 端末に保存した内容 ----
 
 export interface Saved {
-  state: Pick<State, 'networks' | 'conversations' | 'settings' | 'lastId' | 'device'>;
+  state: Pick<State, 'networks' | 'conversations' | 'settings' | 'lastId' | 'imported' | 'device'>;
   logs: [number, Log][];
 }
 
@@ -313,6 +338,7 @@ export const snapshot = (): Saved['state'] => ({
   conversations: [...conversations.value.values()],
   settings: settings.value,
   lastId,
+  imported,
   device: device.value,
 });
 
@@ -332,6 +358,7 @@ export function restore(saved: Saved): void {
     settings.value = saved.state.settings;
     device.value = saved.state.device;
     lastId = saved.state.lastId;
+    imported = saved.state.imported ?? 0; // 前の版が残したものには、入っていない
     for (const [id, log] of saved.logs) logOf(id).value = log;
   });
 }

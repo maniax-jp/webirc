@@ -53,10 +53,13 @@ test('T71 PC では、キーで会話を移り、直前の発言を書き直せ�
   await pc.keyboard.press('Backspace');
   await pc.keyboard.press('ArrowUp');
   await expect(field).toHaveValue('書き間違い');
-  // 開き直した後も、読み込んである発言から探す
+  // 開き直した後も、読み込んである発言から探す。NOTICE は、自動で投稿したタイトルかもしれないので飛ばす
+  await field.fill(`/notice ${names[0]} タイトル`);
+  await pc.keyboard.press('Enter');
+  await expect(said(pc, 'タイトル')).toBeVisible();
   await field.fill('');
   await pc.reload();
-  await expect(said(pc, '書き間違い')).toBeVisible();
+  await expect(said(pc, 'タイトル')).toBeVisible();
   await expect(field).toBeFocused();
   await pc.keyboard.press('ArrowUp');
   await expect(field).toHaveValue('書き間違い');

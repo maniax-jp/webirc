@@ -6,13 +6,19 @@ import { serverVersion } from './stream';
 
 const own = document.querySelector<HTMLMetaElement>('meta[name="version"]')?.content;
 const typingLimit = 60_000; // これだけ文字を打たなければ、入力の途中ではないとみなす(書きかけの文は残る)
+const retry = 5_000;
 
 let typedAt = Number.NEGATIVE_INFINITY;
+let form: Element | null = null; // 会話の入力欄のほかで、最後に文を打った欄
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function start(): void {
   navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
-  addEventListener('input', () => {
+  addEventListener('input', (e) => {
     typedAt = Date.now();
+    const field = e.target as Element;
+    if (field.matches('textarea, input:not([type="radio"])') && !field.closest('.compose')) form = field;
   });
   effect(() => {
     const version = serverVersion.value;
@@ -22,28 +28,32 @@ export function start(): void {
 }
 
 async function renew(version: string): Promise<void> {
-  try {
-    await install();
-  } catch {
-    return; // 次につながったときに、またやってみる
+  // 通信が途切れて失敗することがある。うまくいくまで、繰り返す
+  while (!(await install())) {
+    await sleep(retry);
+    if (serverVersion.value !== version) return;
   }
-  while (busy()) await new Promise((resolve) => setTimeout(resolve, 1_000));
+  while (busy()) await sleep(1_000);
   if (serverVersion.value !== version) return;
   remember('renewed', version);
   location.reload();
 }
 
-/** 新しい部品が端末にそろうまで待つ。その前に読み込み直すと、古い版がまた開いてしまう */
-async function install(): Promise<void> {
+/** 新しい部品が端末にそろうまで待つ。その前に読み込み直すと、古い版がまた開いてしまう。受け取れなければ false を返す */
+async function install(): Promise<boolean> {
   const registration = await navigator.serviceWorker?.getRegistration();
-  if (!registration) return;
-  await registration.update();
+  if (!registration) return true;
+  try {
+    await registration.update();
+  } catch {
+    return false;
+  }
   const worker = registration.installing ?? registration.waiting;
-  if (!worker) return;
-  await new Promise<void>((resolve, reject) => {
+  if (!worker) return true;
+  return new Promise((resolve) => {
     const check = () => {
-      if (worker.state === 'activated') resolve();
-      if (worker.state === 'redundant') reject(new Error('新しい部品を受け取れませんでした'));
+      if (worker.state === 'activated') resolve(true);
+      if (worker.state === 'redundant') resolve(false);
     };
     worker.addEventListener('statechange', check);
     check();
@@ -52,6 +62,7 @@ async function install(): Promise<void> {
 
 /** いま読み込み直すと、していることの邪魔になるか */
 function busy(): boolean {
+  if (form?.isConnected) return true; // 打った文が消えてしまう。その画面を離れるまで待つ
   if (document.visibilityState === 'hidden') return false;
   const field = document.activeElement;
   const typing =

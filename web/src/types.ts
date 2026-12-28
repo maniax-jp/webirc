@@ -78,6 +78,7 @@ export interface State {
   conversations: Conversation[];
   settings: Settings;
   lastId: number;
+  imported: number; // 過去ログを取り込んだ時刻
   release: string;
   stream: string;
   version: string;

@@ -16,7 +16,7 @@ export function Settings() {
       <div class="page">
         <Notifications />
         <Appearance />
-        <Keywords key={JSON.stringify([store.settings.value.keywords, store.settings.value.stopwords])} />
+        <Keywords />
         <Order />
         <Connections />
         <Devices />
@@ -226,15 +226,23 @@ function Devices() {
 
 const toList = (text: string) => [...new Set(text.split('\n').map((l) => l.trim()))].filter(Boolean);
 
+const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n');
+
 function Keywords() {
   const { busy, note, run } = useAction();
   const saved = store.settings.value;
-  const [keywords, setKeywords] = useState(saved.keywords.join('\n'));
-  const [stopwords, setStopwords] = useState(saved.stopwords.join('\n'));
-  const next = { ...saved, keywords: toList(keywords), stopwords: toList(stopwords) };
+  // 書き換えている途中の文。null なら、保存してあるとおりに見せる
+  const [keywords, setKeywords] = useState<string | null>(null);
+  const [stopwords, setStopwords] = useState<string | null>(null);
+  const next = {
+    keywords: keywords === null ? saved.keywords : toList(keywords),
+    stopwords: stopwords === null ? saved.stopwords : toList(stopwords),
+  };
+  const unchanged = same(next.keywords, saved.keywords) && same(next.stopwords, saved.stopwords);
   const save = async () => {
-    await call('PUT', 'settings', next);
-    store.settings.value = next;
+    store.settings.value = await call<typeof saved>('PATCH', 'settings', next);
+    setKeywords(null);
+    setStopwords(null);
   };
   return (
     <section>
@@ -245,7 +253,7 @@ function Keywords() {
       <textarea
         class="field"
         rows={Math.max(next.keywords.length + 1, 2)}
-        value={keywords}
+        value={keywords ?? saved.keywords.join('\n')}
         aria-label="キーワード"
         autocapitalize="off"
         onInput={(e) => setKeywords(e.currentTarget.value)}
@@ -255,17 +263,12 @@ function Keywords() {
       <textarea
         class="field"
         rows={Math.max(next.stopwords.length + 1, 2)}
-        value={stopwords}
+        value={stopwords ?? saved.stopwords.join('\n')}
         aria-label="除外語"
         autocapitalize="off"
         onInput={(e) => setStopwords(e.currentTarget.value)}
       />
-      <button
-        type="button"
-        class="plain"
-        disabled={busy || JSON.stringify(next) === JSON.stringify(saved)}
-        onClick={() => run(save)}
-      >
+      <button type="button" class="plain" disabled={busy || unchanged} onClick={() => run(save)}>
         保存する
       </button>
       {note && <p class="note">{note}</p>}

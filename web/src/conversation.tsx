@@ -1,7 +1,7 @@
 // 会話の画面
-import { effect, useComputed, useSignal, useSignalEffect } from '@preact/signals';
+import { effect, type Signal, untracked, useComputed, useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { call, live, reasonOf } from './api';
+import { call, ignore, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
 import { remember, touch, wide } from './device';
 import { plain } from './format';
@@ -20,22 +20,20 @@ const lineStays = 3_000; // 「ここから未読」の線は、読み終えて�
 const patience = 2_000; // 読み込みに時間がかかるときは、読み込んである分だけで画面を出す
 const again = 1_000; // 読めなかったときに、読み直すまでの時間
 
-/** 「ここから未読」の線を引けるところまで、発言を読み込む */
-async function loadUntil(id: number, line: number | null): Promise<void> {
+/** 「ここから未読」の線を引けるところまで、発言を読み込む。線の位置は、読み込んでいる間に決まることもある */
+async function loadUntil(id: number, line: Signal<number | null>): Promise<void> {
   const log = store.logOf(id);
-  if (!log.value) await store.loadLatest(id);
-  while (line !== null && log.value?.older && log.value.messages.length < reach) {
+  if (!store.isLoaded(id)) await store.loadLatest(id);
+  while (line.value !== null && log.value?.older && log.value.messages.length < reach) {
     const first = log.value.messages[0];
-    if (!first || first.id <= line) return;
+    if (!first || first.id <= line.value) return;
     await store.loadOlder(id, 500);
   }
 }
 
 export function ConversationPage({ id, message }: { id: number; message?: number }) {
   const conv = store.conversations.value.get(id);
-  // つないだ直後は、まだ会話の一覧が届いていないことがある
-  if (!conv)
-    return live.value ? <Hidden key={id} id={id} message={message} /> : <Empty text="読み込んでいます…" />;
+  if (!conv) return <Hidden key={id} id={id} message={message} />;
   return (
     <>
       <Header conv={conv} />
@@ -59,12 +57,15 @@ function Empty({ text }: { text: string }) {
 function Hidden({ id, message }: { id: number; message?: number }) {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [problem, setProblem] = useState('');
+  const connected = live.value !== '';
   useEffect(() => {
+    // つながる前は、会話の一覧がまだ届いていないだけかもしれない。一度出したら、切れても出し続ける
+    if (!connected || conv) return;
     call<Conversation>('GET', `conversations/${id}`).then(
       (c) => setConv({ ...c, unread: 0 }),
       (e) => setProblem(reasonOf(e)),
     );
-  }, []);
+  }, [connected]);
   if (!conv) return <Empty text={problem || '読み込んでいます…'} />;
   return (
     <>
@@ -113,9 +114,8 @@ function Bell({ conv }: { conv: Conversation }) {
 /** 切れていた間の発言が、画面にそろったか */
 function complete(id: number): boolean {
   const last = store.logOf(id).value?.messages.at(-1)?.id;
-  return (
-    live.value !== '' && last !== undefined && last >= (store.conversations.value.get(id)?.last?.id ?? 0)
-  );
+  const newest = store.conversations.value.get(id)?.last?.id ?? Number.NEGATIVE_INFINITY;
+  return live.value !== '' && store.isLoaded(id) && last !== undefined && last >= newest;
 }
 
 /** 通知から開いた直後は、その発言がまだ届いていないことがある。そろうまで待つ。時間がかかりすぎたら false を返す */
@@ -136,26 +136,40 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
   const { id } = conv;
   const around = useSignal<store.Log | null>(null); // 過去の発言を開いたとき。最新の発言まで続いていない範囲
   const log = around.value ?? store.logOf(id).value;
-  // 開いたときに未読があれば、そこに線を引く
-  const line = useSignal(conv.unread > 0 ? conv.readId : null);
+  const line = useSignal<number | null>(null); // この番号より後が、未読だった
   const bottom = useSignal(false); // いちばん下を見ているか
   const jump = useSignal(0);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState('');
+  const placing = useSignal(0); // 見せる位置を決めている途中の処理の数
   const failed = useSignal(false);
+  // 見せる位置が決まったか。決まるまでは、いちばん下が見えていても、見たことにしない
+  const placed = useComputed(() => !placing.value && !failed.value);
 
+  /** load が終わったら、目当ての発言か、未読の始まりを見せる */
+  const place = async (load: Promise<void>) => {
+    placing.value++;
+    try {
+      await load;
+    } finally {
+      bottom.value = false; // 移った先がいちばん下なら、LogView が知らせてくる
+      jump.value++;
+      placing.value--;
+    }
+  };
   const load = async () => {
-    if (target === undefined) return loadUntil(id, line.value);
-    if (!store.logOf(id).value) await store.loadLatest(id);
-    if (!(await untilComplete(id))) return;
-    around.value = await store.loadAround(id, target);
-    jump.value++; // 待ちきれずに、先に画面を出していたとき
+    if (target === undefined) return loadUntil(id, line);
+    if (!store.isLoaded(id)) await store.loadLatest(id);
+    if (await untilComplete(id)) around.value = await store.loadAround(id, target);
   };
   const open = () => {
     failed.value = false;
+    // 開いたときに未読があれば、そこに線を引く
+    const { unread, readId } = store.conversations.value.get(id) ?? conv;
+    line.value = unread > 0 ? readId : null;
     if (!store.logOf(id).peek()) setReady(false);
     const timer = setTimeout(() => setReady(true), patience);
-    load()
+    place(load())
       .then(
         () => setProblem(''),
         (e) => {
@@ -179,8 +193,13 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
     const timer = setTimeout(open, again);
     return () => clearTimeout(timer);
   });
+  // 切れていた間の発言が多すぎて、続きが抜けたときも、開いたときと同じように読み直す
+  useSignalEffect(() => {
+    const lacking = !around.value && store.logOf(id).value?.newer && live.value;
+    if (lacking && placed.value) untracked(open);
+  });
 
-  const reading = useComputed(() => watching.value === id && bottom.value);
+  const reading = useComputed(() => watching.value === id && bottom.value && placed.value);
   // 見ていない間に届いたら、そこに線を引き直す。useSignalEffect は、次に描くときまで待つ。
   // その間に画面が表に戻ると、見ていたことになってしまうので、使わない
   useEffect(
@@ -195,19 +214,15 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
   useSignalEffect(() => {
     const c = store.conversations.value.get(id);
     const last = store.logOf(id).value?.messages.at(-1);
-    if (!c || !last || !complete(id)) return;
+    if (!placed.value || !c || !last || !complete(id)) return;
     const resumed = seen.current !== live.value;
     seen.current = live.value;
-    if (!c.unread || !reading.value) return;
+    if (!c.unread || !bottom.value) return;
     if (resumed) {
       // 開いたときと同じように、未読の始まりから見せる。既読にするのは、下まで見てから
       line.value = c.readId;
-      bottom.value = false;
-      const show = () => {
-        jump.value++;
-      };
-      loadUntil(id, c.readId).then(show, show);
-    } else {
+      untracked(() => place(loadUntil(id, line))).catch(ignore);
+    } else if (reading.value) {
       store.markRead(id, last.id);
       store.trim(id, 2000); // 開いたまま何日もたったとき
     }
@@ -276,7 +291,7 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
       }}
       onEdit={(p) => {
         cancel(p.id);
-        putBack(p.rest);
+        putBack(id, p.rest);
       }}
     />
   );
