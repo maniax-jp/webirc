@@ -100,7 +100,10 @@ test('T54 読み終えて少したってから触れると、「ここから未�
   await expect(line).toBeVisible();
   await touch();
   await expect(line).toBeHidden();
-  expect(await said(phone, '未読 1').boundingBox()).toEqual(place); // ほかの行は動かない
+  // 空いた場所は詰める。下端が基準なので、読んだばかりの発言は動かない
+  const height = () => phone.locator('.newline').evaluate((e) => e.getBoundingClientRect().height);
+  await expect.poll(height).toBe(0);
+  expect(await said(phone, '未読 1').boundingBox()).toEqual(place);
   // 見ていない間に届くと、そこに引き直す。隠れた画面は描かれないので、描くのを待つ処理が、表に戻るまで動かないようにしておく
   await hide(phone, true);
   await phone.clock.pauseAt(Date.now() + 6_000);
@@ -110,6 +113,48 @@ test('T54 読み終えて少したってから触れると、「ここから未�
   await phone.clock.resume();
   await expect(line).toBeVisible();
   await expect(phone.locator('.newline + .m p')).toHaveText('見ていない間に届いた');
+});
+
+/** 入力欄から離れる。iPhone でキーボードを閉じたときや、PC でほかのアプリに移ったときに起こる */
+const leaveField = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+test('T54 キーボードを閉じたときも、「ここから未読」の線が消える', async ({ kuro, room, api, phone }) => {
+  const line = phone.getByText('ここから未読');
+  await phone.clock.install();
+  kuro.say(room.name, '未読');
+  await arrived(api, room, '未読');
+  await openRoom(phone, room);
+  await api.untilRead(room.id);
+  await phone.locator('.compose textarea').tap(); // 開いてすぐに触れたので、まだ消えない
+  await phone.waitForTimeout(500);
+  await phone.clock.fastForward('00:04');
+  await phone.waitForTimeout(500);
+  await expect(line).toBeVisible();
+  await leaveField(phone);
+  await expect(line).toBeHidden();
+});
+
+test('T54 PC では、押している間は消えず、離すと消える', async ({ kuro, room, api, pc }) => {
+  const line = pc.getByText('ここから未読');
+  await pc.clock.install();
+  kuro.say(room.name, '前からある発言');
+  await arrived(api, room, '前からある発言');
+  await api.read(room.id);
+  kuro.say(room.name, '未読');
+  await arrived(api, room, '未読');
+  await openRoom(pc, room);
+  await api.untilRead(room.id);
+  await pc.waitForTimeout(500);
+  await pc.clock.fastForward('00:04');
+  await leaveField(pc);
+  await said(pc, '前からある発言').hover();
+  const place = await said(pc, '前からある発言').boundingBox();
+  await pc.mouse.down();
+  await pc.waitForTimeout(800);
+  await expect(line).toBeVisible();
+  expect(await said(pc, '前からある発言').boundingBox()).toEqual(place);
+  await pc.mouse.up();
+  await expect(line).toBeHidden();
 });
 
 test('T55 上へさかのぼっている間は、既読にならない', async ({ kuro, room, api, phone, pc }) => {

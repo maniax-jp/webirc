@@ -519,13 +519,21 @@ time,
   font-size: 12.5px;
   font-weight: 600;
   color: var(--unread);
-  transition:
-    opacity 0.3s,
-    visibility 0.3s;
+  max-height: 40px; /* 場所を詰める動きの始まり。中身の高さより、少し大きければよい */
 }
+/* 薄れて消えた後に、空いた場所を詰める。下端が基準なので、動くのは線より上の行だけ */
 .newline.passed {
   opacity: 0;
   visibility: hidden;
+  max-height: 0;
+  margin-block: 0;
+  padding-block: 0;
+  transition:
+    opacity 0.3s,
+    visibility 0.3s,
+    max-height 0.2s 0.3s,
+    margin 0.2s 0.3s,
+    padding 0.2s 0.3s;
 }
 .newline::before,
 .newline::after {

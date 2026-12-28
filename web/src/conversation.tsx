@@ -3,7 +3,7 @@ import { effect, useComputed, useSignal, useSignalEffect } from '@preact/signals
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
-import { remember, wide } from './device';
+import { remember, touch, wide } from './device';
 import { plain } from './format';
 import { LogView } from './logview';
 import { NotifyLevel } from './members';
@@ -213,19 +213,22 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
     }
   });
 
-  // いちばん下まで読んで少したった後に、画面に触れるか、キーを押したら、線を消す
+  // いちばん下まで読んで少したった後に、画面に触れるか、キーを押したら、線を消す。
+  // 消すと上の行が動くので、押している間は消さない。キーボードを閉じたことは、focusout でわかる。
+  // PC では、ほかのアプリに移っただけでも focusout になるので、使わない
   const passed = useSignal<number | null>(null); // 消した線
   const done = useComputed(
     () => line.value !== passed.value && reading.value && !store.conversations.value.get(id)?.unread,
   );
   useSignalEffect(() => {
     if (!done.value) return;
+    const names = ['pointerup', 'touchmove', 'wheel', 'keydown', ...(touch ? ['focusout'] : [])];
     const erase = () => {
       passed.value = line.value;
     };
     const stop = new AbortController();
     const timer = setTimeout(() => {
-      for (const name of ['pointerdown', 'wheel', 'keydown']) {
+      for (const name of names) {
         addEventListener(name, erase, { capture: true, passive: true, signal: stop.signal });
       }
     }, lineStays);
