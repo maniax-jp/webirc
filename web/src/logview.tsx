@@ -17,6 +17,7 @@ interface Props {
   network: string;
   words: string[]; // 印を付けるキーワード
   line: number | null; // この番号より後の発言の前に、「ここから未読」の線を引く
+  passed: boolean; // 読み終えたので、線を見せない。ほかの行が動かないように、場所は空けておく
   target?: number; // 最初に見せる発言
   jump: number; // 変わったら、未読の始まりを見せ直す
   onOlder: () => Promise<void>;
@@ -114,7 +115,7 @@ export class LogView extends Component<Props, { bottom: boolean }> {
     else if (this.box.current) this.box.current.scrollTop = 0;
   };
 
-  override render({ log, replies, pending, words, line, target, nick, network, onEdit }: Props) {
+  override render({ log, replies, pending, words, line, passed, target, nick, network, onEdit }: Props) {
     const items = arrange(log.messages, line);
     const last = log.messages.at(-1)?.id ?? 0;
     return (
@@ -137,7 +138,7 @@ export class LogView extends Component<Props, { bottom: boolean }> {
                   found={i.message.id === target}
                 />
               ) : (
-                <Line key={i.key} item={i} />
+                <Line key={i.key} item={i} passed={passed} />
               ),
             )}
             {pending.map((p) => (
@@ -177,12 +178,12 @@ function withReplies(items: Item[], replies: Reply[], last: number): Shown[] {
   return shown;
 }
 
-function Line({ item }: { item: Exclude<Item, { type: 'message' }> }) {
+function Line({ item, passed }: { item: Exclude<Item, { type: 'message' }>; passed: boolean }) {
   switch (item.type) {
     case 'day':
       return <div class="day">{item.text}</div>;
     case 'unread':
-      return <div class="newline">ここから未読</div>;
+      return <div class={passed ? 'newline passed' : 'newline'}>ここから未読</div>;
     case 'moves': {
       const first = item.messages[0] as Message;
       return (

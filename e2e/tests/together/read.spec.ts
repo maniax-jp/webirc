@@ -78,6 +78,38 @@ test('T54 iPhone で読むと PC の未読も消え、線は開いたときの�
   await expect(badge(pc, room.name)).toHaveCount(0);
 });
 
+test('T54 読み終えて少したってから触れると、「ここから未読」の線が消える', async ({
+  kuro,
+  room,
+  api,
+  phone,
+}) => {
+  const line = phone.getByText('ここから未読');
+  const touch = () => phone.locator('.log').tap();
+  await phone.clock.install();
+  kuro.say(room.name, '未読 1', '未読 2');
+  await arrived(api, room, '未読 2');
+  await openRoom(phone, room);
+  await expect(line).toBeVisible();
+  const place = await said(phone, '未読 1').boundingBox();
+  await touch(); // 開いてすぐに触れても、消えない
+  await phone.waitForTimeout(500);
+  await expect(line).toBeVisible();
+  await phone.clock.fastForward('00:04'); // 時間がたっただけでも、消えない
+  await phone.waitForTimeout(500);
+  await expect(line).toBeVisible();
+  await touch();
+  await expect(line).toBeHidden();
+  expect(await said(phone, '未読 1').boundingBox()).toEqual(place); // ほかの行は動かない
+  // 見ていない間に届くと、そこに引き直す
+  await hide(phone, true);
+  kuro.say(room.name, '見ていない間に届いた');
+  await expect(said(phone, '見ていない間に届いた')).toBeVisible();
+  await hide(phone, false);
+  await expect(line).toBeVisible();
+  await expect(phone.locator('.newline + .m p')).toHaveText('見ていない間に届いた');
+});
+
 test('T55 上へさかのぼっている間は、既読にならない', async ({ kuro, room, api, phone, pc }) => {
   kuro.say(room.name, ...Array.from({ length: 80 }, (_, i) => `前 ${i + 1}`));
   await arrived(api, room, '前 80');

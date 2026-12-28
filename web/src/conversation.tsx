@@ -1,5 +1,5 @@
 // 会話の画面
-import { effect, useSignal, useSignalEffect } from '@preact/signals';
+import { effect, useComputed, useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
@@ -15,6 +15,7 @@ import type { Conversation } from './types';
 import { BackButton, Head, Icon, useAction } from './ui';
 
 const reach = 1000; // 未読がこれより多いときは、線の位置まではさかのぼらない
+const lineStays = 3_000; // 「ここから未読」の線は、読み終えてからも、これだけの間は消さない
 
 const patience = 2_000; // 読み込みに時間がかかるときは、読み込んである分だけで画面を出す
 const again = 1_000; // 読めなかったときに、読み直すまでの時間
@@ -202,6 +203,26 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
     }
   });
 
+  // いちばん下まで読んで少したった後に、画面に触れるか、キーを押したら、線を消す
+  const passed = useSignal<number | null>(null); // 消した線
+  const done = useComputed(() => line.value !== passed.value && bottom.value && watching.value === id);
+  useSignalEffect(() => {
+    if (!done.value) return;
+    const erase = () => {
+      passed.value = line.value;
+    };
+    const stop = new AbortController();
+    const timer = setTimeout(() => {
+      for (const name of ['pointerdown', 'wheel', 'keydown']) {
+        addEventListener(name, erase, { capture: true, passive: true, signal: stop.signal });
+      }
+    }, lineStays);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  });
+
   const extending = useRef(false);
   const extend = async (to: 'before' | 'after') => {
     const log = around.value;
@@ -229,6 +250,7 @@ function Messages({ conv, target }: { conv: Conversation; target?: number }) {
       network={conv.network}
       words={store.settings.value.keywords}
       line={line.value}
+      passed={line.value === passed.value}
       target={target}
       jump={jump.value}
       onOlder={() => (around.value ? extend('before') : store.loadOlder(id))}
