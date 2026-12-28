@@ -226,8 +226,10 @@ test('T42 1,000 件をさかのぼっても、抜けと重複がなく、読ん�
     const frame = () => new Promise(requestAnimationFrame);
     const middle = log.getBoundingClientRect().top + log.clientHeight / 2;
     let worst = 0;
-    for (let i = 0; i < 400 && log.querySelector('.more, .m')?.className !== 'm sys'; i++) {
+    for (let end = false; !end; ) {
+      const from = log.scrollTop;
       log.scrollTop -= 300;
+      end = log.scrollTop === from && !log.querySelector('.more'); // これより前はない
       const rows = [...log.querySelectorAll('.m')];
       const mark = rows.find((r) => r.getBoundingClientRect().bottom > middle) as Element;
       const before = mark.getBoundingClientRect().top;
