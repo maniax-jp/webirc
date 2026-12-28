@@ -20,7 +20,7 @@ import (
 
 const (
 	answerWait     = 15 * time.Second // 接続先の候補 1 件を見切るまで
-	registerWait   = 60 * time.Second // つながってから、名乗りが受け付けられるまで
+	registerWait   = 3 * time.Minute  // つながってから、名乗りが受け付けられるまで。ircd 2.11 は、接続元を調べ終えるまで、90 秒ほど待たせることがある
 	motdWait       = 10 * time.Second // お知らせ(MOTD)の終わりを待つ
 	writeWait      = 30 * time.Second
 	quitWait       = 3 * time.Second
@@ -273,6 +273,7 @@ func (c *Client) open(ctx context.Context, server string, patience time.Duration
 		}
 		conn = secure
 	}
+	c.log.Info("受け付けを待つ", "接続先", server, "アドレス", conn.RemoteAddr().String())
 	now := time.Now()
 	return &session{
 		c: c, conn: conn, server: server,
@@ -315,6 +316,7 @@ type session struct {
 	joinAt       time.Time
 	quitBy       time.Time
 	serverError  string // サーバが ERROR で知らせてきた理由
+	notice       string // 受け付けを待つ間に、最後に届いた知らせ
 }
 
 var errQuit = errors.New("終了")
@@ -438,8 +440,11 @@ func (s *session) tick(now time.Time) (next time.Time, err error) {
 	}
 
 	if s.welcomed.IsZero() {
-		if !s.answered && due(s.answerBy) || due(s.registerBy) {
+		if !s.answered && due(s.answerBy) {
 			return next, problem("応答がありません")
+		}
+		if due(s.registerBy) {
+			return next, problem("つながりましたが、受け付けてもらえません: " + s.notice)
 		}
 		return next, nil
 	}
@@ -567,8 +572,11 @@ func (s *session) receive(raw []byte) error {
 		return s.write(Line("PONG", m.Params...))
 	case "PONG":
 		return nil
-	case "ERROR":
+	case "ERROR": // この後に切られる
 		s.serverError = m.Last()
+		if s.welcomed.IsZero() && s.quitBy.IsZero() { // 断ってから、切るのを遅らせるサーバもある。待たずに理由を知らせる
+			return problem("サーバに切断されました: " + s.serverError)
+		}
 		return nil
 	}
 	if s.welcomed.IsZero() {
@@ -649,6 +657,7 @@ func (s *session) register(m Message, now time.Time) error {
 	case "465":
 		return problem("サーバに接続を禁止されています: " + m.Last())
 	default:
+		s.notice = m.Last()
 		c.emit(Received{Message: m, Time: now})
 	}
 	return nil

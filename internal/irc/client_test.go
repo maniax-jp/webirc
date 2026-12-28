@@ -113,15 +113,46 @@ func TestNextServer(t *testing.T) {
 	})
 }
 
-// 接続先が 1 つだけのときは、返事の遅いサーバを 60 秒まで待つ。
+// T119: 接続先が 1 つだけのときは、受け付けの遅いサーバを 3 分まで待つ。断られたら、すぐに理由を知らせる。
 func TestSlowServer(t *testing.T) {
-	bubble(t, baseConfig(), func(t *testing.T, f *fixture) {
-		f.begin()
-		c := f.Accept()
-		time.Sleep(40 * time.Second)
+	const checking = ":irc.test 020 * :Please wait while we process your connection."
+	try := func(name string, test func(t *testing.T, f *fixture, c *irctest.Conn), reason string, after time.Duration) {
+		t.Run(name, func(t *testing.T) {
+			bubble(t, baseConfig(), func(t *testing.T, f *fixture) {
+				f.begin()
+				test(t, f, f.Accept())
+				if reason == "" {
+					wait[irc.Online](t, f)
+					return
+				}
+				for {
+					if s := wait[irc.Status](t, f); s.State == irc.Waiting {
+						if s.Reason != reason || time.Since(f.start) != after {
+							t.Errorf("%v 後に %q", time.Since(f.start), s.Reason)
+						}
+						return
+					}
+				}
+			})
+		})
+	}
+	try("接続元を調べ終えるまで待たせる", func(t *testing.T, _ *fixture, c *irctest.Conn) {
+		c.Send(checking)
+		time.Sleep(170 * time.Second)
 		c.Login("Taro")
-		wait[irc.Online](t, f)
-	})
+	}, "", 0)
+	try("何も言わずに待たせる", func(t *testing.T, _ *fixture, c *irctest.Conn) {
+		time.Sleep(170 * time.Second)
+		c.Login("Taro")
+	}, "", 0)
+	try("いつまでも受け付けない", func(t *testing.T, _ *fixture, c *irctest.Conn) {
+		c.Send(checking)
+	}, "つながりましたが、受け付けてもらえません: Please wait while we process your connection.", 3*time.Minute)
+	try("何も言わない", func(*testing.T, *fixture, *irctest.Conn) {}, "応答がありません", 3*time.Minute)
+	try("理由を知らせて、すぐには切らない", func(t *testing.T, _ *fixture, c *irctest.Conn) {
+		c.Send(checking)
+		c.Send("ERROR :Closing Link: Taro[unknown@example.com] (Too many host connections (local))")
+	}, "サーバに切断されました: Closing Link: Taro[unknown@example.com] (Too many host connections (local))", 0)
 }
 
 // T5: サーバ証明書の検査。
