@@ -1,6 +1,6 @@
 // 送る: 入力欄の操作
 import { Irc } from '../../lib/irc.ts';
-import { expect, openRoom, said, site, test, texts, unique } from '../../lib/site.ts';
+import { arrived, expect, openRoom, said, site, test, texts, unique } from '../../lib/site.ts';
 
 test('T70 PC は Enter で送信し、Shift+Enter で改行する', async ({ kuro, room, pc }) => {
   await openRoom(pc, room);
@@ -52,6 +52,34 @@ test('T70 iPhone は改行キーで改行し、ボタンで送信する', async 
   expect(kuro.heard(room.name)).toEqual(['1 行目', '2 行目']);
   // 続けて書けるように、キーボードを閉じない
   await expect(field).toBeFocused();
+});
+
+test('T70 さかのぼっていても、送ると、送った発言が見えるところに移る', async ({ kuro, room, api, phone }) => {
+  await kuro.flood(
+    room.name,
+    Array.from({ length: 300 }, (_, i) => `発言 ${i + 1}`),
+  );
+  await arrived(api, room, '発言 300');
+  await api.read(room.id);
+  const latest = phone.getByRole('button', { name: '最新へ' });
+  const send = async (text: string) => {
+    await expect(latest).toBeVisible();
+    await phone.locator('.compose textarea').fill(text);
+    await phone.getByRole('button', { name: '送信' }).tap();
+    await expect(said(phone, text)).toBeInViewport();
+    await expect(latest).toBeHidden();
+    await kuro.wait(new RegExp(` :${text}$`));
+  };
+  await openRoom(phone, room);
+  await phone.locator('.log').evaluate((log) => {
+    log.scrollTop = -600;
+  });
+  await send('さかのぼったまま送る');
+  // 検索などから、過去の発言を開いているとき
+  const path = `conversations/${room.id}/messages?limit=250`;
+  const { messages } = await api.call<{ messages: { id: number }[] }>('GET', path);
+  await phone.goto(`${site}#/c/${room.id}/${messages[0]?.id}`);
+  await send('過去の発言を開いたまま送る');
 });
 
 test('T16 6 行以上のときだけ、送る前に確かめる。空行は送らない', async ({ kuro, room, pc }) => {

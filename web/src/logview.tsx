@@ -17,7 +17,7 @@ interface Props {
   network: string;
   words: string[]; // 印を付けるキーワード
   line: number | null; // この番号より後の発言の前に、「ここから未読」の線を引く
-  passed: boolean; // 読み終えたので、線を見せない。ほかの行が動かないように、場所は空けておく
+  passed: boolean; // 読み終えたので、線を見せない
   target?: number; // 最初に見せる発言
   jump: number; // 変わったら、未読の始まりを見せ直す
   onOlder: () => Promise<void>;
@@ -84,7 +84,9 @@ export class LogView extends Component<Props, { bottom: boolean }> {
       return;
     }
     const box = this.box.current;
-    if (box && anchor?.element.isConnected) {
+    if (this.props.pending.some((p) => !prev.pending.some((q) => q.id === p.id))) {
+      this.toLatest(); // さかのぼっていても、いま送った発言を見せる
+    } else if (box && anchor?.element.isConnected) {
       const moved = anchor.element.getBoundingClientRect().top - anchor.top;
       if (Math.abs(moved) >= 1) box.scrollTop += moved;
     }
