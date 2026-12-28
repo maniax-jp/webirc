@@ -554,13 +554,51 @@ time,
 }
 .compose .field {
   flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+}
+.compose textarea {
+  flex: 1;
   min-width: 0;
   max-height: 160px;
+  padding: 7px 13px;
+  border: 0;
+  background: none;
+  line-height: inherit;
   resize: none;
   overflow-y: auto;
+  outline: 0;
 }
-.field:focus-visible {
+.compose small {
+  flex: none;
+  padding-right: 13px;
+  font-size: 12.5px;
+  color: var(--text-sub);
+}
+.field:focus-visible,
+.field:focus-within {
+  outline: 2px solid var(--unread);
   outline-offset: -1px;
+}
+/* 書きかけの nick の候補 */
+.offered {
+  flex: 1 0 100%;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.offered button {
+  flex: none;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  border: 1px solid var(--line);
+  background: var(--bg-field);
+  font-size: 14.5px;
+  font-weight: 600;
 }
 .send {
   width: 40px;
@@ -1087,8 +1125,10 @@ time,
   .compose .field {
     border-radius: 8px;
     font-size: 14.5px;
-    padding: 8px 13px;
     line-height: 22.5px;
+  }
+  .compose textarea {
+    padding: 8px 13px;
   }
   .compose .send {
     display: none;

@@ -2,6 +2,7 @@ import './style.css';
 import { render } from 'preact';
 import { App } from './app';
 import { recall, wide } from './device';
+import * as keys from './keys';
 import * as offline from './offline';
 import * as presence from './presence';
 import * as push from './push';
@@ -18,6 +19,7 @@ if (root) render(<App />, root);
 presence.start();
 push.start();
 update.start();
+keys.start();
 stream.run();
 
 // 広い画面では、前に開いていた会話を最初から開いておく

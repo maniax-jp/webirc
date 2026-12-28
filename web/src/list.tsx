@@ -5,7 +5,7 @@ import { call, ignore, live } from './api';
 import { nickColor, plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
-import { networks, settings, sorted, totals } from './store';
+import { conversations, networks, settings, sorted, totals } from './store';
 import type { Conversation, Network } from './types';
 import { Badge, Icon } from './ui';
 
@@ -14,19 +14,19 @@ const command = /Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 let scrolled = 0; // 会話から戻ったときに、同じ位置を見せる
 
 // 押している間に新着で並びが変わると、指の下の行が入れ替わる。離すまでは、前の並びのままにする
-const pressed = signal(false);
-let shown: Conversation[] = [];
-const rows = computed(() => {
-  if (!pressed.value) shown = sorted.value;
-  return shown;
+const held = signal(false);
+let order: number[] = [];
+export const rows = computed(() => {
+  if (!held.value) order = sorted.value.map((c) => c.id);
+  return order.flatMap((id) => conversations.value.get(id) ?? []); // 未読の数などは、いまのものにする
 });
+/** 並びを変えないようにするか、元に戻す */
+export function hold(on: boolean): void {
+  held.value = on;
+}
 for (const name of ['pointerup', 'pointercancel']) {
-  addEventListener(name, () => {
-    // 押したことになる(click が届く)のは、離した少し後
-    setTimeout(() => {
-      pressed.value = false;
-    }, 100);
-  });
+  // 押したことになる(click が届く)のは、離した少し後
+  addEventListener(name, () => setTimeout(hold, 100, false));
 }
 
 export function List() {
@@ -76,9 +76,7 @@ export function List() {
       <div
         class="rows"
         ref={box}
-        onPointerDown={() => {
-          pressed.value = true;
-        }}
+        onPointerDown={() => hold(true)}
         onScroll={(e) => {
           scrolled = e.currentTarget.scrollTop;
         }}

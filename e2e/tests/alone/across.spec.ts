@@ -1,0 +1,65 @@
+// 会話をまたぐ操作。ほかのテストの会話にも触るので、1 つずつ動かす
+import { arrived, expect, openRoom, said, test, unique } from '../../lib/site.ts';
+
+test('T71 PC では、キーで会話を移り、直前の発言を書き直せる', async ({ kuro, api, pc }) => {
+  await api.call('POST', 'read-all', { id: 2 ** 40 }); // ほかのテストの会話が、混ざらないようにする
+  const names = [unique('#k1'), unique('#k2'), unique('#k3')] as const;
+  const ids: number[] = [];
+  for (const name of names) {
+    await kuro.join(name);
+    ids.push(await api.join(name));
+    kuro.say(name, `${name} の発言`);
+    await arrived(api, { id: ids.at(-1) as number }, `${name} の発言`);
+  }
+  const [a, b, c] = ids as [number, number, number];
+  await api.read(c);
+  const title = pc.locator('.title h1');
+  await openRoom(pc, { id: c });
+  await expect(title).toHaveText(names[2]);
+  // 未読のあるものが新しい順に 2 つ並び、次に、読み終えた 3 つ目が続く
+  const order = () => pc.locator('.row .t').allTextContents();
+  await expect.poll(async () => (await order()).slice(0, 3)).toEqual([names[1], names[0], names[2]]);
+
+  // Alt を押している間は、読んでも並びが変わらないので、順にたどれる
+  await pc.keyboard.down('Alt');
+  for (const [key, want] of [
+    ['ArrowUp', names[0]],
+    ['ArrowUp', names[1]],
+    ['ArrowDown', names[0]],
+    ['ArrowDown', names[2]],
+  ] as const) {
+    await pc.keyboard.press(key);
+    await expect(title).toHaveText(want);
+    await expect(pc.locator('.row', { hasText: want }).locator('.badge')).toHaveCount(0); // 読んだ
+  }
+  expect((await order()).slice(0, 3)).toEqual([names[1], names[0], names[2]]);
+  await pc.keyboard.up('Alt');
+
+  // Alt+Shift では、未読のあるものだけをたどる。端まで行ったら、反対の端に移る
+  kuro.say(names[1], '新しい発言');
+  await expect(pc.locator('.row', { hasText: names[1] }).locator('.badge')).toHaveText('1');
+  await pc.keyboard.press('Alt+Shift+ArrowDown');
+  await expect(title).toHaveText(names[1]);
+
+  await openRoom(pc, { id: a });
+  const field = pc.locator('.compose textarea');
+  await expect(field).toBeFocused();
+  await pc.keyboard.type('書き間違い');
+  await pc.keyboard.press('Enter');
+  await expect(said(pc, '書き間違い')).toBeVisible();
+  await pc.locator('.log').click(); // 発言の欄を押しても、続けて打てる
+  await pc.keyboard.type('x');
+  await expect(field).toHaveValue('x');
+  await pc.keyboard.press('Backspace');
+  await pc.keyboard.press('ArrowUp');
+  await expect(field).toHaveValue('書き間違い');
+  // 開き直した後も、読み込んである発言から探す
+  await field.fill('');
+  await pc.reload();
+  await expect(said(pc, '書き間違い')).toBeVisible();
+  await expect(field).toBeFocused();
+  await pc.keyboard.press('ArrowUp');
+  await expect(field).toHaveValue('書き間違い');
+  await field.fill('');
+  for (const id of [a, b, c]) await api.call('DELETE', `conversations/${id}`);
+});

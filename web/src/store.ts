@@ -249,19 +249,20 @@ function joined(id: number, log: Log): Log | null {
   return null;
 }
 
-/** 参加者を読み込む。続けて変わることが多いので、少し待ってまとめる */
+/** 参加者を読み込む。続けて変わることが多いので、2 回目からは少し待ってまとめる */
 const waiting = new Set<number>();
 export function refreshMembers(id: number): void {
   if (waiting.has(id)) return;
   waiting.add(id);
-  setTimeout(async () => {
+  const read = async () => {
     waiting.delete(id);
     try {
       membersOf(id).value = (await call<{ members: Member[] }>('GET', `conversations/${id}/members`)).members;
     } catch (e) {
       ignore(e); // つながったときに読み直す
     }
-  }, 200);
+  };
+  setTimeout(read, membersOf(id).peek() ? 200 : 0);
 }
 
 /** まだ読み込んでいない会話を、先に読んでおく。すぐに開けて、通信できないときにも読めるようになる */

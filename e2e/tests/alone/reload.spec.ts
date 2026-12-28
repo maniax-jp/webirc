@@ -20,7 +20,7 @@ test('T100 足したチャンネルに入り、変えたネットワークだけ
   await openRoom(pc, room);
   await phone.goto('https://web/webirc/');
   await phone.locator('.row', { hasText: room.name }).waitFor();
-  await pc.locator('.compose .field').pressSequentially('書いている途中');
+  await pc.locator('.compose textarea').pressSequentially('書いている途中');
   try {
     const changed = original
       .replace('kagi"]', `kagi", "${added}"]`)
@@ -35,7 +35,7 @@ test('T100 足したチャンネルに入り、変えたネットワークだけ
     }).toPass({ timeout: 15_000 });
     expect(kuro.lines.filter((l) => / (QUIT|PART) /.test(l))).toEqual([]); // main はつながったまま
     // 開いたままの画面は、そのまま使える
-    await expect(pc.locator('.compose .field')).toHaveValue('書いている途中');
+    await expect(pc.locator('.compose textarea')).toHaveValue('書いている途中');
     kuro.say(room.name, '読み直した後');
     await expect(said(pc, '読み直した後')).toBeVisible();
     await pc.keyboard.press('Enter');

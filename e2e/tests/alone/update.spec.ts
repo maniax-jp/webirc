@@ -9,7 +9,7 @@ test('T80 新しい版になると自動で読み込み直す。入力中なら�
   await Promise.all([openRoom(phone, room), openRoom(pc, room)]);
   await Promise.all([phone, pc].map((p) => p.evaluate(() => navigator.serviceWorker?.ready)));
   await expect(pc).toHaveTitle('webirc');
-  await pc.locator('.compose .field').pressSequentially('書いている途中');
+  await pc.locator('.compose textarea').pressSequentially('書いている途中');
   try {
     // 画面の版は、部品とアプリ名から決まる。名前を変えて、版が上がったことにする
     fs.writeFileSync(config, original.replace('app_name: "webirc"', 'app_name: "新しい webirc"'));
@@ -20,7 +20,7 @@ test('T80 新しい版になると自動で読み込み直す。入力中なら�
     await expect(pc.locator('.list .notice')).toHaveCount(0, { timeout: 10_000 });
     await pc.waitForTimeout(3000);
     await expect(pc).toHaveTitle('webirc');
-    await expect(pc.locator('.compose .field')).toHaveValue('書いている途中');
+    await expect(pc.locator('.compose textarea')).toHaveValue('書いている途中');
     await pc.keyboard.press('Enter');
     await expect(pc).toHaveTitle('新しい webirc');
   } finally {

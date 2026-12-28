@@ -133,7 +133,7 @@ test('T76 切れている間に送った発言は、消えずに残り、選ん�
   await openRoom(phone, room);
   line.cut();
   const send = async (text: string) => {
-    await phone.locator('.compose .field').fill(text);
+    await phone.locator('.compose textarea').fill(text);
     await phone.getByRole('button', { name: '送信' }).tap();
   };
   await send('あとで届く');
@@ -194,7 +194,7 @@ test('T77 返事だけが失われても、発言は 1 回だけ届く', async (
   const phone = await open('phone', { proxy: line.proxy });
   await openRoom(phone, room);
   await loseReply(phone, line);
-  await phone.locator('.compose .field').fill('1 回だけ\n2 行目');
+  await phone.locator('.compose textarea').fill('1 回だけ\n2 行目');
   await phone.getByRole('button', { name: '送信' }).tap();
   await kuro.wait(/ :2 行目$/);
   await expect(phone.locator('.pending')).toHaveCount(1);
@@ -210,11 +210,11 @@ test('T77 送った直後にアプリを閉じても、次に開いたときに�
   const phone = await open('phone', { proxy: line.proxy });
   await openRoom(phone, room);
   await loseReply(phone, line);
-  await phone.locator('.compose .field').fill('届いている');
+  await phone.locator('.compose textarea').fill('届いている');
   await phone.getByRole('button', { name: '送信' }).tap();
   await kuro.wait(/ :届いている$/);
   line.cut();
-  await phone.locator('.compose .field').fill('届いていない');
+  await phone.locator('.compose textarea').fill('届いていない');
   await phone.getByRole('button', { name: '送信' }).tap();
   await expect(phone.locator('.pending')).toHaveCount(2);
   // 1 分後に開き直す。時間がたったので、届いていないほうは勝手に送らない
@@ -233,7 +233,7 @@ test('T77 送った直後にアプリを閉じても、次に開いたときに�
   expect(kuro.heard(room.name)).toEqual(['届いている']);
   // 直すと、文が入力欄に戻る
   await phone.getByRole('button', { name: '直す' }).tap();
-  await expect(phone.locator('.compose .field')).toHaveValue('届いていない');
+  await expect(phone.locator('.compose textarea')).toHaveValue('届いていない');
   await expect(phone.locator('.pending')).toHaveCount(0);
 });
 

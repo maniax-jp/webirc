@@ -66,7 +66,7 @@ test('T99 ログアウトすると、端末に保存した発言が消える', a
   await page.locator('.row', { hasText: room.name }).click();
   kuro.say(room.name, '秘密の話');
   await expect(said(page, '秘密の話')).toBeVisible();
-  await page.locator('.compose .field').fill('書きかけの秘密');
+  await page.locator('.compose textarea').fill('書きかけの秘密');
   await expect.poll(() => kept(page.context(), site)).toContain('秘密の話');
   expect(await kept(page.context(), site)).toContain('書きかけの秘密');
 

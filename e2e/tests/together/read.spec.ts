@@ -168,3 +168,22 @@ test('T42 1,000 件をさかのぼっても、抜けと重複がなく、読ん�
   expect((await first.boundingBox())?.y).toBeCloseTo(before?.y as number, 0);
   expect(await texts(phone)).toEqual([...all, '途中で届いた 1', '途中で届いた 2']);
 });
+
+test('T71 iPhone で戻ると、前の画面に戻る', async ({ kuro, room, api, phone }) => {
+  kuro.say(room.name, '読む発言');
+  await arrived(api, room, '読む発言');
+  await phone.goto(site);
+  await row(phone, room.name).tap();
+  await phone.getByRole('link', { name: '参加者とチャンネルの設定' }).tap();
+  await expect(phone.getByRole('heading', { name: '通知' })).toBeVisible();
+  // 左端からのスワイプは、ブラウザの「戻る」と同じ働きをする
+  await phone.goBack();
+  await expect(said(phone, '読む発言')).toBeVisible();
+  await phone.goBack();
+  await expect(phone.locator('.list')).toBeVisible();
+  // 通知などから直接開いたときも、戻るボタンで一覧に戻れる
+  const direct = await phone.context().newPage();
+  await openRoom(direct, room);
+  await direct.getByRole('button', { name: '戻る' }).tap();
+  await expect(direct.locator('.list')).toBeVisible();
+});

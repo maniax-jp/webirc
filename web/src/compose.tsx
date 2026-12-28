@@ -1,26 +1,45 @@
 // 入力欄
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { type Candidates, filled, findCandidates, others } from './complete';
 import { recall, remember, touch } from './device';
+import { nickColor } from './format';
+import { isSpeech } from './log';
 import { send } from './outbox';
+import * as store from './store';
 import type { Conversation } from './types';
 import { Icon } from './ui';
 
 const manyLines = 6; // これ以上の行数は、送る前に確かめる
+const manyCandidates = 10;
+const roomForHint = 30; // これより長い文を書いている間は、操作の説明を消して、欄を広く使う
 
 const countLines = (text: string) => text.split('\n').filter((l) => l.trim()).length;
 
 /** 入力欄に文を入れる。会話の画面が開いているときだけ働く */
 export let putBack: (text: string) => void = () => {};
 
+const sent = new Map<number, string>(); // 会話ごとの、最後に送った文
+
+/** 直前に送った文を返す。この画面から送っていなければ、読み込んである発言から探す */
+function lastSent(conv: number): string {
+  const m = store.logOf(conv).value?.messages.findLast((m) => m.self && isSpeech(m));
+  const line = m && (m.kind === 'action' ? `/me ${m.body}` : m.body.replace(/^\//, '//'));
+  return sent.get(conv) ?? line ?? '';
+}
+
 export function Compose({ conv }: { conv: Conversation }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const draft = `draft:${conv.id}`;
   const [text, setText] = useState(() => recall(draft, ''));
   const [confirming, setConfirming] = useState(false);
+  const [caret, setCaret] = useState<number | null>(null); // ここまで打った nick の候補を、欄の上に出す
+  // Tab で入れた候補。続けて押すと、次の候補に替える
+  const cycle = useRef<(Candidates & { at: number; end: number; text: string }) | null>(null);
 
   const change = (next: string) => {
     setText(next);
     setConfirming(false);
+    setCaret(null);
     remember(draft, next); // 閉じても、書きかけの文が残る
   };
 
@@ -32,7 +51,43 @@ export function Compose({ conv }: { conv: Conversation }) {
     f.style.height = `${f.scrollHeight + f.offsetHeight - f.clientHeight}px`;
   }, [text]);
 
+  /** start から end までを nick に置き換え、その後ろにカーソルを置く。その位置を返す */
+  const fill = (start: number, end: number, nick: string): number => {
+    const f = field.current as HTMLTextAreaElement;
+    f.setRangeText(filled(f.value, start, end, nick), start, end, 'end');
+    change(f.value);
+    return f.selectionStart;
+  };
+
+  /** Tab を押したとき。書きかけの nick がなければ false を返す */
+  const complete = (step: number): boolean => {
+    const { value, selectionStart: here, selectionEnd } = field.current as HTMLTextAreaElement;
+    if (here !== selectionEnd) return false;
+    const before = cycle.current;
+    const again = before?.text === value && before.end === here ? before : null;
+    const target = again ?? findCandidates(value, here, others(conv));
+    if (!target) return value.slice(0, here).trim() !== ''; // 書いている途中なら、欄から出さない
+    const { start, found } = target;
+    const at = again ? (again.at + step + found.length) % found.length : 0;
+    const end = fill(start, here, found[at] as string);
+    cycle.current = { start, found, at, end, text: field.current?.value ?? '' };
+    return true;
+  };
+
+  /** 書きかけの nick に合う候補を、欄の上に出す */
+  const offered = caret === null ? null : findCandidates(text, caret, others(conv));
+  const offer = () => {
+    if (touch) setCaret(field.current?.selectionStart ?? null);
+  };
+  // 候補を押したときに、押した瞬間に消えて反応しなくなることがないように、少し待つ
+  const hideOffered = () => {
+    setTimeout(() => {
+      if (document.activeElement !== field.current) setCaret(null);
+    }, 300);
+  };
+
   useEffect(() => {
+    if (conv.kind === 'channel') store.refreshMembers(conv.id); // nick の補完に使う
     if (!touch) field.current?.focus(); // iPhone では、キーボードが勝手に開かないようにする
     putBack = (lost) => {
       change(lost + (recall(draft, '') ? `\n${recall(draft, '')}` : ''));
@@ -50,16 +105,24 @@ export function Compose({ conv }: { conv: Conversation }) {
       return;
     }
     send(conv.id, text.trimEnd());
+    sent.set(conv.id, text.trimEnd());
     change('');
     field.current?.focus();
   };
 
   const keydown = (e: KeyboardEvent) => {
-    // 日本語の変換を確定する Enter では送らない(Safari は確定した後に届くので、keyCode で見分ける)
-    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
-    if (touch || e.shiftKey) return; // 改行する
-    e.preventDefault();
-    submit();
+    // 日本語の変換に使うキーには、手を出さない。確定する Enter では送らない
+    // (Safari は確定した後に届くので、keyCode で見分ける)
+    if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'Tab' && complete(e.shiftKey ? -1 : 1)) {
+      e.preventDefault();
+    } else if (e.key === 'ArrowUp' && !text && lastSent(conv.id)) {
+      e.preventDefault();
+      change(lastSent(conv.id));
+    } else if (e.key === 'Enter' && !touch && !e.shiftKey) {
+      e.preventDefault();
+      submit();
+    }
   };
 
   return (
@@ -81,18 +144,44 @@ export function Compose({ conv }: { conv: Conversation }) {
           </button>
         </div>
       )}
-      <textarea
-        ref={field}
-        class="field"
-        rows={1}
-        value={text}
-        placeholder={touch ? '' : 'Enter で送信 / Shift+Enter で改行'}
-        aria-label={`${conv.name} への発言`}
-        enterkeyhint={touch ? 'enter' : 'send'}
-        autocomplete="off"
-        onInput={(e) => change(e.currentTarget.value)}
-        onKeyDown={keydown}
-      />
+      {offered && (
+        <div class="offered">
+          {offered.found.slice(0, manyCandidates).map((nick) => (
+            <button
+              key={nick}
+              type="button"
+              class={`n${nickColor(nick)}`}
+              onPointerDown={(e) => e.preventDefault()} // 押しても、キーボードを閉じない
+              onClick={() => {
+                fill(offered.start, caret ?? 0, nick);
+                field.current?.focus();
+              }}
+            >
+              {nick}
+            </button>
+          ))}
+        </div>
+      )}
+      <div class="field">
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          aria-label={`${conv.name} への発言`}
+          enterkeyhint={touch ? 'enter' : 'send'}
+          autocomplete="off"
+          onInput={(e) => {
+            change(e.currentTarget.value);
+            if (!e.isComposing) offer();
+          }}
+          onCompositionEnd={offer}
+          onBlur={hideOffered}
+          onKeyDown={keydown}
+        />
+        {!touch && text.length < roomForHint && !text.includes('\n') && (
+          <small>Enter で送信 / Shift+Enter で改行</small>
+        )}
+      </div>
       <button
         type="submit"
         class="send"
