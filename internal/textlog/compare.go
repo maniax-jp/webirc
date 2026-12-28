@@ -25,6 +25,7 @@ const lookBack = 30
 type Comparison struct {
 	Channels []Difference
 	Alone    []string // 片方にしかないチャンネル
+	Left     []string // webirc が記録を始めてから、tiarra の記録がないチャンネル。tiarra を先に抜けさせたもの
 }
 
 // Difference は、1 つのチャンネルの違い。
@@ -105,6 +106,10 @@ func Compare(theirs, ours string, since, now time.Time) (*Comparison, error) {
 		his, err := records(filepath.Join(theirs, name), mine[name][0].at.Add(-tolerance), now.Add(-settle))
 		if err != nil {
 			return nil, err
+		}
+		if len(his) == 0 { // tiarra も入っていれば、webirc が入ったことだけは、必ず記録している
+			result.Left = append(result.Left, name)
+			continue
 		}
 		_, network := unfolder(name)
 		result.Channels = append(result.Channels, difference(name, his, mine[name], names[network]))

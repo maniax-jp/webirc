@@ -154,6 +154,9 @@ func differences(c *textlog.Comparison) (text string, count int) {
 	if len(c.Alone) > 0 {
 		text += "片方にしかないチャンネル: " + strings.Join(c.Alone, "、") + "\n"
 	}
+	if len(c.Left) > 0 {
+		text += "tiarra の記録がないので、比べなかったチャンネル: " + strings.Join(c.Left, "、") + "\n"
+	}
 	return text + "1 対 1 の発言は、宛先の nick が違うので、比べていません\n", count
 }
 
