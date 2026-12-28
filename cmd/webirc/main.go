@@ -2,6 +2,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 )
@@ -9,26 +10,31 @@ import (
 // version は、イメージを作るときに埋め込む。
 var version = "dev"
 
-const usage = `使い方: webirc [命令]
+const usage = `使い方: webirc [-config ファイル] [-data フォルダ] [命令]
 
-命令:
+命令(省くと、サーバとして動く):
   hash-password   ログイン用パスワードのハッシュを作る(設定ファイルの web.password_hash に書く)
+  healthcheck     動いているサーバが正常かを調べる
   version         版を表示する
 `
 
 func main() {
-	command := ""
-	if len(os.Args) > 1 {
-		command = os.Args[1]
-	}
+	flag.Usage = func() { fmt.Fprint(os.Stderr, usage) }
+	configPath := flag.String("config", "/config/config.yaml", "")
+	dataDir := flag.String("data", "/data", "")
+	flag.Parse()
 	var err error
-	switch command {
+	switch command := flag.Arg(0); command {
+	case "", "serve":
+		err = serve(*configPath, *dataDir)
 	case "hash-password":
 		err = hashPassword()
+	case "healthcheck":
+		err = healthcheck(*configPath)
 	case "version":
 		fmt.Println(version)
 	default:
-		fmt.Fprint(os.Stderr, usage)
+		flag.Usage()
 		os.Exit(2)
 	}
 	if err != nil {

@@ -281,6 +281,13 @@ func (h *Hub) Subscribe() (*Subscription, Snapshot, error) {
 	return s, snapshot, err
 }
 
+// Snapshot は、いまの状態を返す。
+func (h *Hub) Snapshot() (Snapshot, error) {
+	var snapshot Snapshot
+	err := h.do(func() { snapshot = h.snapshot() })
+	return snapshot, err
+}
+
 // Close は、受け取りをやめる。
 func (s *Subscription) Close() { s.hub.post(func() { s.hub.unsubscribe(s) }) }
 

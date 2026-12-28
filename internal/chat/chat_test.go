@@ -125,11 +125,10 @@ func (w *world) find(network, name string) (Conversation, bool) {
 func (w *world) snapshot() Snapshot {
 	w.t.Helper()
 	synctest.Wait()
-	s, snapshot, err := w.hub.Subscribe()
+	snapshot, err := w.hub.Snapshot()
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	s.Close()
 	return snapshot
 }
 
@@ -199,16 +198,6 @@ func events[T any](w *world, name string) []T {
 			return list
 		}
 	}
-}
-
-// messageEvent は、画面が受け取る形の MessageEvent。
-type messageEvent struct {
-	Message struct {
-		Kind, Nick, Body string
-		Self             bool
-	}
-	Unread, Highlight int
-	ClientID, Rest    string
 }
 
 func (w *world) send(id int64, text, clientID string) (SendResult, error) {
@@ -310,7 +299,7 @@ func TestServerDifferences(t *testing.T) {
 func TestRecordsEverything(t *testing.T) {
 	play(t, testConfig(networkConfig("main", "#a")), func(t *testing.T, w *world) {
 		c := w.connect("main")
-		events[messageEvent](w, "message")
+		events[MessageEvent](w, "message")
 		c.Send(
 			":kuro!~k@h PRIVMSG #a :発言",
 			":kuro!~k@h NOTICE #a :お知らせ",
@@ -334,7 +323,7 @@ func TestRecordsEverything(t *testing.T) {
 			"mode Taro +ov-n kuro kuro", "topic kuro 新しい話題", "invite kuro #a", "kick kuro>Taro おやすみ",
 		}
 		w.expectHistory(id, want...)
-		if got := events[messageEvent](w, "message"); len(got) != len(want)-1 {
+		if got := events[MessageEvent](w, "message"); len(got) != len(want)-1 {
 			t.Errorf("画面に %d 件届いた, want %d", len(got), len(want)-1)
 		}
 	})
@@ -556,7 +545,7 @@ func TestSend(t *testing.T) {
 			t.Errorf("つながる前: %v", err)
 		}
 		c := w.connect("main")
-		events[messageEvent](w, "message")
+		events[MessageEvent](w, "message")
 
 		// 空行は送らない。同じ識別子で 3 回頼まれても、1 回しか送らない
 		for range 3 {
@@ -571,7 +560,7 @@ func TestSend(t *testing.T) {
 		}
 		c.Quiet(time.Minute)
 		var rest []string
-		for _, e := range events[messageEvent](w, "message") {
+		for _, e := range events[MessageEvent](w, "message") {
 			if e.ClientID != "a" || !e.Message.Self || e.Unread != 0 {
 				t.Errorf("画面への知らせ: %+v", e)
 			}
@@ -824,7 +813,7 @@ func TestSlowScreen(t *testing.T) {
 		}
 		slow.Close() // 切り離された後に閉じてもよい
 		c.Send(":kuro!~k@h PRIVMSG #a :最後")
-		if got := events[messageEvent](w, "message"); len(got) != 1 {
+		if got := events[MessageEvent](w, "message"); len(got) != 1 {
 			t.Errorf("ほかの画面に %d 件届いた", len(got))
 		}
 	})

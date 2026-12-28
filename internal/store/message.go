@@ -42,6 +42,17 @@ func (k Kind) String() string { return kindNames[k] }
 // MarshalText は、JSON に種類の名前を出す。
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
+// UnmarshalText は、JSON に出した名前を読み戻す。
+func (k *Kind) UnmarshalText(text []byte) error {
+	for kind, name := range kindNames {
+		if name == string(text) {
+			*k = kind
+			return nil
+		}
+	}
+	return fmt.Errorf("知らない種類です: %s", text)
+}
+
 // IsSpeech は、人の発言(入退室などではない)かを返す。
 func (k Kind) IsSpeech() bool { return k == Privmsg || k == Notice || k == Action }
 
