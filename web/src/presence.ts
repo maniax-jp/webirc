@@ -1,6 +1,6 @@
 // 会話を「見ている」かの判定。見ている間は、その会話の通知を止め、既読にする
 import { computed, effect, signal } from '@preact/signals';
-import { call, live } from './api';
+import { call, ignore, live } from './api';
 import { openConv, route } from './router';
 
 const idleLimit = 3 * 60_000; // これだけ操作がなければ、画面の前にいないとみなす
@@ -33,7 +33,7 @@ export function start(): void {
   }, 5_000);
 
   const report = () => {
-    if (live.value) call('POST', 'presence', { stream: live.value, conv: watching.value }).catch(() => {});
+    if (live.value) call('POST', 'presence', { stream: live.value, conv: watching.value }).catch(ignore);
   };
   effect(() => {
     // 見ている会話が変わったときと、つなぎ直したときに報告する

@@ -47,6 +47,11 @@ addEventListener('popstate', (e) => {
   hash.value = location.hash;
 });
 
+// iPhone で通知を押したときは、ブラウザが URL を変える
+addEventListener('hashchange', () => {
+  hash.value = location.hash;
+});
+
 // 画面の中のリンクも、同じように履歴に載せる
 addEventListener('click', (e) => {
   const link = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null;

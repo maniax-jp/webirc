@@ -21,6 +21,8 @@ import (
 	"github.com/maniax-jp/webirc/internal/config"
 	"github.com/maniax-jp/webirc/internal/irctest"
 	"github.com/maniax-jp/webirc/internal/password"
+	"github.com/maniax-jp/webirc/internal/push"
+	"github.com/maniax-jp/webirc/internal/pushtest"
 	"github.com/maniax-jp/webirc/internal/store"
 )
 
@@ -40,6 +42,7 @@ type site struct {
 	hub    *chat.Hub
 	server *Server
 	irc    *irctest.Server
+	push   *pushtest.Service
 	conns  chan net.Conn
 }
 
@@ -71,7 +74,12 @@ func play(t *testing.T, channels []string, test func(t *testing.T, s *site)) {
 			t.Fatal(err)
 		}
 		defer db.Close()
-		s := &site{t: t, store: db, irc: irctest.NewServer(t), conns: make(chan net.Conn)}
+		s := &site{t: t, store: db, irc: irctest.NewServer(t), push: pushtest.NewService(), conns: make(chan net.Conn)}
+		sender, err := push.New(db, &http.Client{Transport: s.push}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer sender.Close()
 		cfg := &config.Config{
 			Web:  config.Web{BasePath: base, AppName: `a<b"c`, PasswordHash: testHash},
 			User: config.User{Nick: "Taro", User: "taro", Name: "たろう"},
@@ -89,7 +97,7 @@ func play(t *testing.T, channels []string, test func(t *testing.T, s *site)) {
 			"sw.js":                {Data: []byte("const version = '%VERSION%', files = JSON.parse('%FILES%')")},
 			".gitkeep":             {},
 		}
-		if s.server, err = New(Options{Config: cfg.Web, Store: db, Hub: s.hub, Files: files}); err != nil {
+		if s.server, err = New(Options{Config: cfg.Web, Store: db, Hub: s.hub, Push: sender, Files: files}); err != nil {
 			t.Fatal(err)
 		}
 		ctx, stop := context.WithCancel(context.Background())
@@ -723,7 +731,7 @@ func TestWatching(t *testing.T) {
 		}
 		check := func(when string, want bool) {
 			t.Helper()
-			if got := s.server.Watching(7); got != want {
+			if got := s.server.watching(7); got != want {
 				t.Errorf("%s: %v", when, got)
 			}
 		}
@@ -732,7 +740,7 @@ func TestWatching(t *testing.T) {
 		check("ほかの端末のふりをした報告の後", false)
 		report(d, 7)
 		check("報告の後", true)
-		if s.server.Watching(8) {
+		if s.server.watching(8) {
 			t.Error("見ていない会話を「見ている」とした")
 		}
 		time.Sleep(89 * time.Second)

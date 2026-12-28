@@ -87,6 +87,7 @@ interface Tools {
   phone: Page; // iPhone(WebKit)
   pc: Page; // PC の Chrome
   open: (kind: 'phone' | 'pc', options?: BrowserContextOptions) => Promise<Page>; // 端末を増やす
+  mistakes: string[]; // 画面で起きた、プログラムの誤り。残っていれば、テストを失敗にする
   line: Line; // 端末とサーバの間の回線。open に { proxy: line.proxy } を渡して使う
 }
 
@@ -140,7 +141,12 @@ export const test = base.extend<Tools, Shared>({
     await use({ name, id });
     await api.call('DELETE', `conversations/${id}`).catch(() => {});
   },
-  open: async ({ browsers, session }, use) => {
+  mistakes: async ({}, use) => {
+    const mistakes: string[] = [];
+    await use(mistakes);
+    expect(mistakes).toEqual([]);
+  },
+  open: async ({ browsers, session, mistakes }, use) => {
     const contexts: BrowserContext[] = [];
     await use(async (kind, options) => {
       const context = await browsers[kind].newContext({
@@ -150,6 +156,12 @@ export const test = base.extend<Tools, Shared>({
         ...options,
       });
       contexts.push(context);
+      context.on('weberror', (e) => mistakes.push(String(e.error().stack ?? e.error())));
+      context.on('console', (m) => {
+        // 通信の失敗は、わざと起こすテストがある
+        if (m.type() === 'error' && !/Failed to load resource|Service Worker/.test(m.text()))
+          mistakes.push(m.text());
+      });
       return context.newPage();
     });
     await Promise.all(contexts.map((c) => c.close()));

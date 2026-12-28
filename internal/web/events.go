@@ -163,8 +163,8 @@ func (s *Server) presence(w http.ResponseWriter, r *http.Request, session *store
 	return ok(w, struct{}{})
 }
 
-// Watching は、その会話を見ている画面があるかを返す。
-func (s *Server) Watching(conv int64) bool {
+// watching は、その会話を見ている画面があるかを返す。
+func (s *Server) watching(conv int64) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := time.Now()

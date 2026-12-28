@@ -1,5 +1,5 @@
 // 会話の画面
-import { useSignal, useSignalEffect } from '@preact/signals';
+import { effect, useSignal, useSignalEffect } from '@preact/signals';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { call, live, reasonOf } from './api';
 import { Compose, putBack } from './compose';
@@ -7,6 +7,7 @@ import { remember } from './device';
 import { LogView } from './logview';
 import { cancel, pending } from './outbox';
 import { watching } from './presence';
+import { go } from './router';
 import * as store from './store';
 import type { Conversation } from './types';
 import { BackButton, Icon } from './ui';
@@ -26,13 +27,13 @@ async function loadUntil(id: number, line: number | null): Promise<void> {
   }
 }
 
-export function ConversationPage({ id }: { id: number }) {
+export function ConversationPage({ id, message }: { id: number; message?: number }) {
   const conv = store.conversations.value.get(id);
   if (!conv) return <Missing />;
   return (
     <>
       <Header conv={conv} />
-      <Messages key={id} conv={conv} />
+      <Messages key={`${id}/${message}`} conv={conv} target={message} />
       {conv.kind === 'channel' && !conv.joined && <NotJoined conv={conv} />}
       <Compose key={`c${id}`} conv={conv} />
     </>
@@ -70,9 +71,32 @@ function Header({ conv }: { conv: Conversation }) {
   );
 }
 
-function Messages({ conv }: { conv: Conversation }) {
+/** 切れていた間の発言が、画面にそろったか */
+function complete(id: number): boolean {
+  const last = store.logOf(id).value?.messages.at(-1)?.id;
+  return (
+    live.value !== '' && last !== undefined && last >= (store.conversations.value.get(id)?.last?.id ?? 0)
+  );
+}
+
+/** 通知から開いた直後は、その発言がまだ届いていないことがある。そろうまで待つ。時間がかかりすぎたら false を返す */
+const untilComplete = (id: number, wait = 15_000) =>
+  new Promise<boolean>((resolve) => {
+    const finish = (done: boolean) => {
+      clearTimeout(timer);
+      stop();
+      resolve(done);
+    };
+    const timer = setTimeout(finish, wait, false);
+    const stop = effect(() => {
+      if (complete(id)) queueMicrotask(() => finish(true));
+    });
+  });
+
+function Messages({ conv, target }: { conv: Conversation; target?: number }) {
   const { id } = conv;
-  const log = store.logOf(id).value;
+  const around = useSignal<store.Log | null>(null); // 過去の発言を開いたとき。最新の発言まで続いていない範囲
+  const log = around.value ?? store.logOf(id).value;
   // 開いたときに未読があれば、そこに線を引く
   const line = useSignal(conv.unread > 0 ? conv.readId : null);
   const bottom = useSignal(false); // いちばん下を見ているか
@@ -83,7 +107,14 @@ function Messages({ conv }: { conv: Conversation }) {
   useEffect(() => {
     remember('last', id);
     const timer = setTimeout(() => setReady(true), patience);
-    loadUntil(id, line.value)
+    const open = async () => {
+      if (target === undefined) return loadUntil(id, line.value);
+      if (!store.logOf(id).value) await store.loadLatest(id);
+      if (!(await untilComplete(id))) return;
+      around.value = await store.loadAround(id, target);
+      jump.value++; // 待ちきれずに、先に画面を出していたとき
+    };
+    open()
       .catch((e) => setProblem(reasonOf(e)))
       .finally(() => setReady(true));
     return () => {
@@ -106,8 +137,7 @@ function Messages({ conv }: { conv: Conversation }) {
     const c = store.conversations.value.get(id);
     const last = store.logOf(id).value?.messages.at(-1);
     const reading = watching.value === id && bottom.value;
-    // 切れていた間の発言が、画面にそろうまで待つ
-    if (!c || !live.value || !last || last.id < (c.last?.id ?? 0)) return;
+    if (!c || !last || !complete(id)) return;
     const resumed = seen.current !== live.value;
     seen.current = live.value;
     if (!c.unread) return;
@@ -125,6 +155,18 @@ function Messages({ conv }: { conv: Conversation }) {
     }
   });
 
+  const extending = useRef(false);
+  const extend = async (to: 'before' | 'after') => {
+    const log = around.value;
+    if (!log || extending.current) return;
+    extending.current = true;
+    try {
+      around.value = await store.extend(id, log, to);
+    } finally {
+      extending.current = false;
+    }
+  };
+
   if (!log || !ready)
     return (
       <div class="log-frame">
@@ -140,10 +182,11 @@ function Messages({ conv }: { conv: Conversation }) {
       network={conv.network}
       words={store.settings.value.keywords}
       line={line.value}
+      target={target}
       jump={jump.value}
-      onOlder={() => store.loadOlder(id)}
-      onNewer={async () => {}}
-      onLatest={() => {}}
+      onOlder={() => (around.value ? extend('before') : store.loadOlder(id))}
+      onNewer={() => extend('after')}
+      onLatest={() => go(`#/c/${id}`, true)}
       onBottom={(b) => {
         bottom.value = b;
       }}

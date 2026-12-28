@@ -16,6 +16,7 @@ import (
 
 	"github.com/maniax-jp/webirc/internal/chat"
 	"github.com/maniax-jp/webirc/internal/config"
+	"github.com/maniax-jp/webirc/internal/push"
 	"github.com/maniax-jp/webirc/internal/store"
 	"github.com/maniax-jp/webirc/internal/web"
 	frontend "github.com/maniax-jp/webirc/web"
@@ -35,11 +36,16 @@ func serve(configPath, dataDir string) error {
 		return err
 	}
 	defer db.Close()
+	sender, err := push.New(db, &http.Client{}, log)
+	if err != nil {
+		return err
+	}
+	defer sender.Close()
 	hub, err := chat.New(chat.Options{Config: cfg, Store: db, Version: version, Logger: log})
 	if err != nil {
 		return err
 	}
-	site, err := web.New(web.Options{Config: cfg.Web, Store: db, Hub: hub, Files: frontend.Files(), Logger: log})
+	site, err := web.New(web.Options{Config: cfg.Web, Store: db, Hub: hub, Push: sender, Files: frontend.Files(), Logger: log})
 	if err != nil {
 		return err
 	}

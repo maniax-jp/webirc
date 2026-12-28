@@ -52,7 +52,7 @@ export function App() {
 function Page({ route: r }: { route: Route }) {
   switch (r.page) {
     case 'conv':
-      return <ConversationPage id={r.id} />;
+      return <ConversationPage id={r.id} message={r.message} />;
     case 'info':
       return <Info id={r.id} />;
     case 'settings':

@@ -40,3 +40,39 @@ async function serve(request, name) {
   const cache = await caches.open(cacheName);
   return (await cache.match(name)) ?? fetch(request);
 }
+
+// ---- 通知 ----
+
+worker.addEventListener('push', (event) => event.waitUntil(receive(event)));
+
+/** @param {PushEvent} event */
+async function receive(event) {
+  // iPhone は、本文を読み取った結果を event.notification に入れて渡し、表示も自分で行う(宣言型の通知)
+  const proposed = /** @type {{ notification?: Notification }} */ (event).notification;
+  const n = proposed ?? event.data?.json().notification;
+  if (!n) return;
+  const { title, body, tag, lang, data } = n;
+  if (data?.badge !== undefined) await navigator.setAppBadge?.(data.badge).catch(() => {});
+  if (proposed) return;
+  await worker.registration.showNotification(title, { body, tag, lang, data, icon: 'icons/icon-192.png' });
+}
+
+worker.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(open(event.notification.data.navigate));
+});
+
+/**
+ * 開いている画面があれば、そこで発言を開く。
+ * @param {string} url
+ */
+async function open(url) {
+  const windows = await worker.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const app = windows.find((c) => new URL(c.url).pathname === scope);
+  if (!app) {
+    await worker.clients.openWindow(url);
+    return;
+  }
+  app.postMessage({ open: new URL(url).hash });
+  await app.focus();
+}

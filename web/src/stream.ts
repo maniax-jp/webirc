@@ -1,6 +1,6 @@
 // サーバから流れてくる更新を受け取り続ける。固まったり切れたりしたら、つなぎ直す
 import { batch, effect, signal } from '@preact/signals';
-import { live, loggedOut } from './api';
+import { ignore, live, loggedOut } from './api';
 import * as outbox from './outbox';
 import { openConv } from './router';
 import * as store from './store';
@@ -99,12 +99,17 @@ async function listen(abort: AbortController): Promise<void> {
       text += value;
       const blocks = text.split('\n\n');
       text = blocks.pop() as string;
-      batch(() => {
-        for (const block of blocks) {
-          const m = /^event: (.*)\ndata: (.*)$/.exec(block);
-          if (m) receive(m[1] as string, JSON.parse(m[2] as string));
-        }
-      });
+      try {
+        batch(() => {
+          for (const block of blocks) {
+            const m = /^event: (.*)\ndata: (.*)$/.exec(block);
+            if (m) receive(m[1] as string, JSON.parse(m[2] as string));
+          }
+        });
+      } catch (e) {
+        console.error(e); // プログラムの誤り。通信の失敗と紛れないように、ここで知らせる
+        throw e;
+      }
     }
   } finally {
     clearTimeout(timer);
@@ -123,13 +128,10 @@ function receive(name: string, data: any): void {
       break;
     case 'missed':
       store.applyMissed(data.messages);
-      store.prefetch().catch(() => {});
+      store.prefetch().catch(ignore);
       break;
     case 'gap':
-      store
-        .applyGap(openConv.value)
-        .then(store.prefetch)
-        .catch(() => {});
+      store.applyGap(openConv.value).then(store.prefetch).catch(ignore);
       break;
     case 'message':
       store.applyMessage(data);

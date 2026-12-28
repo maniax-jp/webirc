@@ -4,6 +4,7 @@ import { App } from './app';
 import { recall, wide } from './device';
 import * as offline from './offline';
 import * as presence from './presence';
+import * as push from './push';
 import { go, route } from './router';
 import { conversations } from './store';
 import * as stream from './stream';
@@ -15,6 +16,7 @@ viewport.start();
 const root = document.getElementById('app');
 if (root) render(<App />, root);
 presence.start();
+push.start();
 update.start();
 stream.run();
 

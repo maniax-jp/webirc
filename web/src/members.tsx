@@ -1,6 +1,6 @@
 // 参加者の一覧と、会話の詳細
 import { useEffect, useState } from 'preact/hooks';
-import { call, reasonOf } from './api';
+import { call, ignore, reasonOf } from './api';
 import { nickColor } from './format';
 import { longTime } from './log';
 import { go } from './router';
@@ -89,7 +89,7 @@ export function Info({ id }: { id: number }) {
                   type="radio"
                   name="notify"
                   checked={conv.notify === value}
-                  onChange={() => change({ notify: value }).catch(() => {})}
+                  onChange={() => change({ notify: value }).catch(ignore)}
                 />
                 {text}
               </label>

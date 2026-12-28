@@ -1,6 +1,6 @@
 // 会話と発言の状態
 import { batch, computed, type Signal, signal } from '@preact/signals';
-import { call } from './api';
+import { call, ignore } from './api';
 import { isSpeech, sortConversations } from './log';
 import { openConv } from './router';
 import type { Conversation, Member, Message, Network, Page, Settings, State } from './types';
@@ -22,6 +22,13 @@ export const totals = computed(() => {
     highlight += c.highlight;
   }
   return { unread, highlight };
+});
+
+/** アイコンに出す数字。読んでいない、キーワードと 1 対 1 の発言の数(internal/chat/notify.go と合わせる) */
+export const badge = computed(() => {
+  let sum = 0;
+  for (const c of conversations.value.values()) sum += c.kind === 'query' ? c.unread : c.highlight;
+  return sum;
 });
 
 /** 会話の発言のうち、読み込んである分。抜けのない、ひと続きの範囲 */
@@ -202,6 +209,36 @@ export async function loadOlder(id: number, limit = page): Promise<void> {
   }
 }
 
+const covers = (log: Log | null, id: number) => {
+  const { messages } = log ?? { messages: [] };
+  return messages.length > 0 && (messages[0] as Message).id <= id && id <= (messages.at(-1) as Message).id;
+};
+
+/** 指定した発言が入る範囲を読み込む。最新の発言まで続いていれば、普段の範囲に含めて null を返す */
+export async function loadAround(id: number, message: number): Promise<Log | null> {
+  const latest = logOf(id);
+  if (covers(latest.value, message)) return null;
+  const got = await call<Page>('GET', `conversations/${id}/messages?around=${message}&limit=${page}`);
+  return joined(id, { messages: got.messages, older: got.older, newer: got.newer });
+}
+
+/** 途中の範囲を、前か後に広げる。最新の発言につながったら、普段の範囲に含めて null を返す */
+export async function extend(id: number, log: Log, to: 'before' | 'after'): Promise<Log | null> {
+  const edge = (to === 'before' ? log.messages[0] : log.messages.at(-1)) as Message;
+  const got = await call<Page>('GET', `conversations/${id}/messages?${to}=${edge.id}&limit=${page}`);
+  if (to === 'before') return { ...log, messages: [...got.messages, ...log.messages], older: got.older };
+  return joined(id, { ...log, messages: [...log.messages, ...got.messages], newer: got.newer });
+}
+
+function joined(id: number, log: Log): Log | null {
+  const latest = logOf(id);
+  const last = log.messages.at(-1)?.id ?? Number.NEGATIVE_INFINITY;
+  if (log.newer && !covers(latest.value, last)) return log;
+  const rest = latest.value?.messages.filter((m) => m.id > last) ?? [];
+  latest.value = { messages: [...log.messages, ...rest], older: log.older, newer: false };
+  return null;
+}
+
 /** 参加者を読み込む。続けて変わることが多いので、少し待ってまとめる */
 const waiting = new Set<number>();
 export function refreshMembers(id: number): void {
@@ -211,8 +248,8 @@ export function refreshMembers(id: number): void {
     waiting.delete(id);
     try {
       membersOf(id).value = (await call<{ members: Member[] }>('GET', `conversations/${id}/members`)).members;
-    } catch {
-      // つながったときに読み直す
+    } catch (e) {
+      ignore(e); // つながったときに読み直す
     }
   }, 200);
 }
@@ -237,7 +274,7 @@ export function markRead(id: number, message: number): void {
 
 // 届かなければ、つなぎ直したときに伝え直す
 const sendRead = (id: number, message: number) =>
-  call('POST', `conversations/${id}/read`, { id: message }).catch(() => {});
+  call('POST', `conversations/${id}/read`, { id: message }).catch(ignore);
 
 /** サーバに伝わっていなかった既読を反映する */
 function readHere(c: Conversation): Conversation {

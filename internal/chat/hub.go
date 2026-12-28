@@ -36,6 +36,8 @@ type Hub struct {
 	version string
 	dial    func(ctx context.Context, network, address string) (net.Conn, error)
 
+	onNotify func(Notification)
+
 	actions mailbox
 	closed  chan struct{} // Run が終わると閉じる
 	clients sync.WaitGroup
@@ -271,6 +273,7 @@ func (h *Hub) add(c *conversation, m store.Message, at time.Time) {
 		h.update(c)
 	}
 	h.announce(c, saved, messageExtra{})
+	h.notify(c, saved)
 }
 
 // Event は、画面に知らせる出来事。Data は JSON。

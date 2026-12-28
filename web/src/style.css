@@ -561,6 +561,9 @@ time,
   padding: 14px 0;
   border-bottom: 1px solid var(--line);
 }
+.page section:last-child {
+  border-bottom: 0;
+}
 .page h2 {
   font-size: 13.5px;
   font-weight: 600;
@@ -577,6 +580,22 @@ time,
 .plain {
   min-height: 40px;
   color: var(--unread);
+}
+.plain:disabled {
+  color: var(--text-sub);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.page textarea.field {
+  display: block;
+  margin: 6px 0;
+  resize: vertical;
+}
+.page h2:not(:first-child) {
+  margin-top: 14px;
 }
 .plain.danger {
   color: var(--keyword);

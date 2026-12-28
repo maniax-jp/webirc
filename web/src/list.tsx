@@ -1,7 +1,7 @@
 // 会話の一覧。広い画面では、左側に出したままにする
 import { computed, signal } from '@preact/signals';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { call, live } from './api';
+import { call, ignore, live } from './api';
 import { plain } from './format';
 import { shortTime } from './log';
 import { openConv, route } from './router';
@@ -107,7 +107,7 @@ export function List() {
 function toggleOrder(): void {
   const next = { ...settings.value, order: settings.value.order === 'fixed' ? 'recent' : 'fixed' } as const;
   settings.value = next;
-  call('PUT', 'settings', next).catch(() => {}); // 届かなければ、つなぎ直したときに元に戻る
+  call('PUT', 'settings', next).catch(ignore); // 届かなければ、つなぎ直したときに元に戻る
 }
 
 /** 会話名の横に付ける説明。1 つ目のネットワークのチャンネルには付けない */

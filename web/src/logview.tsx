@@ -1,5 +1,6 @@
 // 発言の欄。下端を基準に積んでいくので、上に過去の発言を足しても、見ている位置は動かない
 import { Component, createRef } from 'preact';
+import { ignore } from './api';
 import { nickColor } from './format';
 import { arrange, clock, describe, type Item, isSpeech } from './log';
 import type { Pending } from './outbox';
@@ -101,7 +102,8 @@ export class LogView extends Component<Props, { bottom: boolean }> {
   };
 
   load(direction: 'onOlder' | 'onNewer'): void {
-    this.props[direction]().catch(() => {
+    this.props[direction]().catch((e) => {
+      ignore(e);
       clearTimeout(this.retry);
       this.retry = setTimeout(this.scrolled, retryWait); // 通信が切れていた。少し待って、また試す
     });

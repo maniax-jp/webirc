@@ -14,6 +14,7 @@ import (
 
 	"github.com/maniax-jp/webirc/internal/chat"
 	"github.com/maniax-jp/webirc/internal/config"
+	"github.com/maniax-jp/webirc/internal/push"
 	"github.com/maniax-jp/webirc/internal/store"
 )
 
@@ -22,6 +23,7 @@ type Options struct {
 	Config config.Web
 	Store  *store.Store
 	Hub    *chat.Hub
+	Push   *push.Sender
 	Files  fs.FS // ビルドした画面
 	Logger *slog.Logger
 }
@@ -31,6 +33,7 @@ type Server struct {
 	cfg    config.Web
 	store  *store.Store
 	hub    *chat.Hub
+	push   *push.Sender
 	log    *slog.Logger
 	files  *files
 	guard  *guard
@@ -49,10 +52,16 @@ func New(o Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{
-		cfg: o.Config, store: o.Store, hub: o.Hub, log: o.Logger, files: files,
+	s := &Server{
+		cfg: o.Config, store: o.Store, hub: o.Hub, push: o.Push, log: o.Logger, files: files,
 		guard: newGuard(), verify: make(chan struct{}, 1), streams: map[string]*stream{},
-	}, nil
+	}
+	s.hub.OnNotify(func(n chat.Notification) {
+		if !s.watching(n.Conv) {
+			s.push.Notify(n)
+		}
+	})
+	return s, nil
 }
 
 // route は、API の 1 つ。public でなければ、ログインしていない相手を拒む。
@@ -89,6 +98,11 @@ func (s *Server) routes() []route {
 
 		{"GET api/settings", s.settings, false},
 		{"PUT api/settings", s.saveSettings, false},
+
+		{"GET api/push/key", s.pushKey, false},
+		{"PUT api/push/subscription", s.subscribe, false},
+		{"DELETE api/push/subscription", s.unsubscribe, false},
+		{"POST api/push/test", s.testPush, false},
 	}
 }
 

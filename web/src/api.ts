@@ -60,4 +60,13 @@ export async function call<T = unknown>(
 }
 
 /** 失敗の理由を、利用者に見せる文にする */
-export const reasonOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export function reasonOf(e: unknown): string {
+  if (e instanceof Refused || e instanceof Unreachable) return e.message;
+  console.error(e);
+  return `画面に問題が起きました(${e instanceof Error ? e.message : e})`;
+}
+
+/** 失敗しても困らない呼び出しの、catch に渡す。プログラムの誤りは見逃さない */
+export function ignore(e: unknown): void {
+  if (!(e instanceof Refused || e instanceof Unreachable)) throw e;
+}
