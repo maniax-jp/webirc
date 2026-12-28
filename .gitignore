@@ -17,6 +17,7 @@ web/dist/*
 
 # 通しのテストの環境と結果
 e2e/run/
+e2e/base.yml
 e2e/results/
 # 手元だけで使うテスト(画面の画像を撮るなど)
 *.local.spec.ts

@@ -1,15 +1,12 @@
 # 通しのテストの環境。run.sh から使う。外の IRC サーバにはつながない
 name: webirc-e2e
 
-# 配布する docker-compose.yml を引き継ぎ、本番と同じ制限の中で試す
+# 配布する docker-compose.yml を引き継ぎ、本番と同じ制限の中で試す。base.yml は run.sh が作る
 x-webirc: &webirc
   extends:
-    file: ../docker-compose.yml
+    file: base.yml
     service: webirc
   image: ${WEBIRC_IMAGE:-webirc:dev}
-  container_name: !reset null
-  ports: !reset []
-  restart: !reset null
   user: "${UID}:${GID}"
   environment:
     TZ: Asia/Tokyo
@@ -44,14 +41,13 @@ services:
       ALONE: ${ALONE:-}
       # テストの中から、この compose.yml でコンテナを作り直すために渡す
       HOST_DIR: ${HOST_DIR:-}
-      ROOT_DIR: ${ROOT_DIR:-}
       UID: ${UID}
       GID: ${GID}
       DOCKER_GID: ${DOCKER_GID}
       WEBIRC_IMAGE: ${WEBIRC_IMAGE:-webirc:dev}
     volumes:
       - ./compose.yml:/e2e/compose.yml:ro
-      - ../docker-compose.yml:${ROOT_DIR:-}/docker-compose.yml:ro
+      - ./base.yml:${HOST_DIR:-/e2e}/base.yml:ro
       - ./lib:/e2e/lib:ro
       - ./tests:/e2e/tests:ro
       - ./playwright.config.ts:/e2e/playwright.config.ts:ro
