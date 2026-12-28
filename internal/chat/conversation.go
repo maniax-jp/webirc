@@ -223,11 +223,12 @@ type Snapshot struct {
 	Networks      []Network      `json:"networks"`
 	Conversations []Conversation `json:"conversations"`
 	Settings      Settings       `json:"settings"`
-	LastID        int64          `json:"lastId"` // 最後の発言の番号
+	LastID        int64          `json:"lastId"`  // 最後の発言の番号
+	Release       string         `json:"release"` // 動いている webirc の版
 }
 
 func (h *Hub) snapshot() Snapshot {
-	s := Snapshot{Networks: []Network{}, Conversations: []Conversation{}, Settings: h.settings, LastID: h.store.LastID()}
+	s := Snapshot{Networks: []Network{}, Conversations: []Conversation{}, Settings: h.settings, LastID: h.store.LastID(), Release: h.version}
 	for _, n := range h.networks {
 		s.Networks = append(s.Networks, n.view())
 	}

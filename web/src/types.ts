@@ -78,6 +78,7 @@ export interface State {
   conversations: Conversation[];
   settings: Settings;
   lastId: number;
+  release: string;
   stream: string;
   version: string;
   device: number;

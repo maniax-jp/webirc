@@ -20,6 +20,7 @@ export function Settings() {
         <Order />
         <Connections />
         <Devices />
+        {store.release.value && <p class="note">webirc {store.release.value}</p>}
       </div>
     </>
   );

@@ -87,7 +87,7 @@ func play(t *testing.T, channels []string, test func(t *testing.T, s *site)) {
 		if channels != nil {
 			cfg.Networks = []*config.Network{{Name: "main", Servers: []string{"one:6667"}, Encoding: "utf-8", Nick: "Taro", Channels: channels}}
 		}
-		if s.hub, err = chat.New(chat.Options{Config: cfg, Store: db, Dial: s.irc.Dial}); err != nil {
+		if s.hub, err = chat.New(chat.Options{Config: cfg, Store: db, Version: "test", Dial: s.irc.Dial}); err != nil {
 			t.Fatal(err)
 		}
 		files := fstest.MapFS{
@@ -585,7 +585,7 @@ func TestSendAndReceive(t *testing.T) {
 		first.next("state").read(t, &state)
 		first.next("gap")
 		id := state.Conversations[0].ID
-		if state.Stream == "" || state.Version == "" || state.Networks[0].State != "connected" || state.Conversations[0].Members != 2 {
+		if state.Stream == "" || state.Version == "" || state.Release != "test" || state.Networks[0].State != "connected" || state.Conversations[0].Members != 2 {
 			t.Errorf("最初の状態: %+v", state)
 		}
 		second := two.feed(0)

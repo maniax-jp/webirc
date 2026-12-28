@@ -1,7 +1,7 @@
 // アプリとしての動き: オフライン、ログアウト、インストール、2 つの共存
 import net from 'node:net';
 import { type BrowserContext, chromium } from '@playwright/test';
-import { expect, openRoom, otherSite, password, said, site, test, texts } from '../../lib/site.ts';
+import { compose, expect, openRoom, otherSite, password, said, site, test, texts } from '../../lib/site.ts';
 
 for (const kind of ['phone', 'pc'] as const) {
   test(`T79 通信できない状態で開いても、前回の内容が読める(${kind})`, async ({
@@ -78,6 +78,12 @@ test('T99 ログアウトすると、端末に保存した発言が消える', a
   await page.reload();
   await expect(page.getByLabel('パスワード')).toBeVisible();
   await expect(page.locator('.row')).toHaveCount(0);
+});
+
+test('T117 設定のいちばん下に、動いている版が出る', async ({ phone }) => {
+  const running = compose(['exec', '-T', 'webirc', '/webirc', 'version']).trim();
+  await phone.goto(`${site}#/settings`);
+  await expect(phone.getByText(`webirc ${running}`, { exact: true })).toBeVisible();
 });
 
 test('T104 同じドメインの 2 つは、別々にログインでき、互いに影響しない', async ({ open }) => {

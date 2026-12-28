@@ -9,6 +9,7 @@ export const networks = signal<Network[]>([]);
 export const conversations = signal<ReadonlyMap<number, Conversation>>(new Map());
 export const settings = signal<Settings>({ keywords: [], stopwords: [], order: 'recent' });
 export const device = signal(0); // この端末の番号
+export const release = signal(''); // サーバで動いている webirc の版
 export const alerts = signal<string[]>([]); // サーバで起きた異常
 export const lastHighlight = signal(0); // キーワードに一致した、最後の発言の番号
 
@@ -81,6 +82,7 @@ export function applyState(s: State): void {
     conversations.value = new Map(s.conversations.map((c) => [c.id, readHere(c)]));
     settings.value = s.settings;
     device.value = s.device;
+    release.value = s.release;
     lastId = s.lastId;
     // 参加者は、必要になったら読み直す
     for (const [id, m] of members) if (m.value) refreshMembers(id);
