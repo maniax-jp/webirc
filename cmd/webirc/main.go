@@ -17,6 +17,8 @@ const usage = `使い方: webirc [-config ファイル] [-data フォルダ] [�
   healthcheck     動いているサーバが正常かを調べる
   import フォルダ tiarra のログを取り込む(サーバを止めてから使う)
   backup ファイル データベースの写しを作る(サーバが動いていてもよい)
+  compare フォルダ [開始日]
+                  tiarra のログと webirc のログを比べる(並べて動かしている間に使う)
   version         版を表示する
 `
 
@@ -37,6 +39,8 @@ func main() {
 		err = importLogs(*configPath, *dataDir, flag.Args()[1:])
 	case "backup":
 		err = backup(*dataDir, flag.Args()[1:])
+	case "compare":
+		err = compareLogs(*dataDir, flag.Args()[1:])
 	case "version":
 		fmt.Println(version)
 	default:

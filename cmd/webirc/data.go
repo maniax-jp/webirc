@@ -7,7 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
+	"time"
 
 	"github.com/maniax-jp/webirc/internal/config"
 	"github.com/maniax-jp/webirc/internal/store"
@@ -98,6 +100,61 @@ func comma(n int) string {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
+}
+
+// maxShown は、違いを表示する行の数。チャンネルごとに、それぞれの側で数える。
+const maxShown = 20
+
+// compareLogs は、tiarra と並べて動かしている間に、2 つのテキストログを比べる。違いがあれば、エラーを返す。
+func compareLogs(dataDir string, args []string) error {
+	var since time.Time
+	switch len(args) {
+	case 1:
+	case 2:
+		var err error
+		if since, err = time.ParseInLocation(time.DateOnly, args[1], time.Local); err != nil {
+			return fmt.Errorf("日付は 2027-01-04 のように書いてください: %s", args[1])
+		}
+	default:
+		return errors.New("tiarra の log フォルダと、必要なら、比べ始める日(2027-01-04 など)を指定してください")
+	}
+	c, err := textlog.Compare(args[0], filepath.Join(dataDir, textFolder), since, time.Now())
+	if err != nil {
+		return err
+	}
+	text, count := differences(c)
+	fmt.Print(text)
+	if count > 0 {
+		return fmt.Errorf("違いが %s 行あります", comma(count))
+	}
+	fmt.Println("違いはありませんでした")
+	return nil
+}
+
+func differences(c *textlog.Comparison) (text string, count int) {
+	for _, d := range c.Channels {
+		text += fmt.Sprintf("%s: %s 行が同じ(%s 〜 %s)\n", d.Channel, comma(d.Same), d.From.Format(time.DateTime), d.To.Format(time.DateTime))
+		if d.Titles > 0 {
+			text += fmt.Sprintf("    tiarra が投稿したタイトル %s 行は、tiarra が記録しないので、除きました\n", comma(d.Titles))
+		}
+		for _, side := range []struct {
+			name  string
+			lines []string
+		}{{"tiarra", d.Missing}, {"webirc", d.Extra}} {
+			count += len(side.lines)
+			for i, line := range side.lines {
+				if i == maxShown {
+					text += fmt.Sprintf("    %s だけ: ほかに %s 行\n", side.name, comma(len(side.lines)-maxShown))
+					break
+				}
+				text += fmt.Sprintf("    %s だけ: %s\n", side.name, line)
+			}
+		}
+	}
+	if len(c.Alone) > 0 {
+		text += "片方にしかないチャンネル: " + strings.Join(c.Alone, "、") + "\n"
+	}
+	return text + "1 対 1 の発言は、宛先の nick が違うので、比べていません\n", count
 }
 
 // backup は、データベースの写しを作る。

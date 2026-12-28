@@ -121,7 +121,7 @@ func list(dir string) (days []day, most int64, err error) {
 			continue // フォルダではない
 		}
 		for _, f := range files {
-			date, err := time.ParseInLocation("2006.01.02.txt", f.Name(), time.Local)
+			date, err := dateOf(f.Name())
 			if err != nil {
 				continue
 			}
@@ -140,10 +140,46 @@ func list(dir string) (days []day, most int64, err error) {
 	if len(found) == 0 {
 		return nil, 0, errors.New("ログが見つかりません。「#チャンネル@ネットワーク/2026.12.28.txt」のようなファイルのある、tiarra の log フォルダを指定してください")
 	}
-	for _, name := range slices.Sorted(maps.Keys(found)) {
+	for _, name := range sortedKeys(found) {
 		days = append(days, *found[name])
 	}
 	return days, most, nil
+}
+
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
+
+// dateOf は、ファイルの名前から日付を読む。
+func dateOf(name string) (time.Time, error) {
+	return time.ParseInLocation("2006.01.02.txt", name, time.Local)
+}
+
+// clock は、その日の 0 時から second 秒たった時刻を返す。
+func clock(date time.Time, second int) time.Time {
+	return time.Date(date.Year(), date.Month(), date.Day(), 0, 0, second, 0, time.Local)
+}
+
+// readLines は、ログのファイルを 1 行ずつ読む。converted は、UTF-8 ではなかったので、文字コードを見分けて読んだことを示す。
+func readLines(path string, use func(n int, text string, converted bool)) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	old := legacy(data)
+	n := 0
+	for text := range strings.Lines(string(data)) {
+		n++
+		text = strings.TrimRight(text, "\r\n")
+		switch {
+		case text == "":
+		case charset.IsJIS([]byte(text)):
+			use(n, irc.JIS.Decode([]byte(text)), true)
+		case !utf8.ValidString(text):
+			use(n, charset.Decode(old, []byte(text)), true)
+		default:
+			use(n, text, false)
+		}
+	}
+	return nil
 }
 
 // partners は、1 対 1 で自分から話しかけた相手が、どのネットワークにいたかを返す。
@@ -203,38 +239,25 @@ func (im *importer) day(d day) error {
 	}
 	var lines []line
 	for _, name := range d.files {
-		data, err := os.ReadFile(filepath.Join(im.dir, name))
-		if err != nil {
-			return err
-		}
-		old := legacy(data)
-		order, n := 0, 0
-		for text := range strings.Lines(string(data)) {
-			n++
-			text = strings.TrimRight(text, "\r\n")
-			if text == "" {
-				continue
-			}
-			if charset.IsJIS([]byte(text)) {
-				text = irc.JIS.Decode([]byte(text))
-				im.report.Converted.add(name, n, text)
-			} else if !utf8.ValidString(text) {
-				text = charset.Decode(old, []byte(text))
+		order := 0
+		if err := readLines(filepath.Join(im.dir, name), func(n int, text string, converted bool) {
+			if converted {
 				im.report.Converted.add(name, n, text)
 			}
 			e, ok := parse(text)
 			if !ok {
 				im.report.Unreadable.add(name, n, text)
-				continue
+				return
 			}
 			order = max(order, e.second)
 			lines = append(lines, line{e, order, filepath.Dir(name)})
+		}); err != nil {
+			return err
 		}
 	}
 	slices.SortStableFunc(lines, func(a, b line) int { return cmp.Compare(a.order, b.order) })
 	for _, l := range lines {
-		at := time.Date(d.date.Year(), d.date.Month(), d.date.Day(), 0, 0, l.second, 0, time.Local)
-		if err := im.add(l.entry, l.folder, at); err != nil {
+		if err := im.add(l.entry, l.folder, clock(d.date, l.second)); err != nil {
 			return err
 		}
 	}
