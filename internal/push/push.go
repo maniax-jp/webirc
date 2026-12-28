@@ -286,14 +286,17 @@ func (s *Sender) token(endpoint *url.URL, subject string) (string, error) {
 	return text, nil
 }
 
-// payload は、通知の本文を作る。iPhone は、この形なら、画面側のプログラムが動かなくても表示する
+// payload は、通知の本文を作る。iPhone は、この形なら、画面側のプログラムを動かさずに自分で表示する
 // (宣言型の通知)。Chrome では、web/public/sw.js が同じものを読んで表示する。
+//
+// mutable は付けない。付けると、iPhone でも先に sw.js が動くが、その中で数字を変えようとすると、
+// いつまでも終わらず、通知が出ない(Safari の不具合)。
 func payload(n chat.Notification, appURL string) []byte {
 	target := fmt.Sprintf("%s#/c/%d/%d", appURL, n.Conv, n.Message)
 	if n.Conv == 0 {
 		target = appURL
 	}
-	body := []rune(n.Body)
+	body, badge := []rune(n.Body), strconv.Itoa(n.Badge)
 	for {
 		text := string(body)
 		if len(body) < len([]rune(n.Body)) {
@@ -303,11 +306,11 @@ func payload(n chat.Notification, appURL string) []byte {
 		encoder := json.NewEncoder(&data)
 		encoder.SetEscapeHTML(false)
 		err := encoder.Encode(map[string]any{
-			"web_push": 8030,
-			"mutable":  true,
+			"web_push":  8030,
+			"app_badge": badge,
 			"notification": map[string]any{
 				"title": n.Title, "body": text, "navigate": target, "lang": "ja",
-				"tag": fmt.Sprintf("%d-%d", n.Conv, n.Message), "app_badge": strconv.Itoa(n.Badge),
+				"tag": fmt.Sprintf("%d-%d", n.Conv, n.Message), "app_badge": badge, // iOS 18 は、こちらを読む
 				"data": map[string]any{"navigate": target, "conv": n.Conv, "message": n.Message, "badge": n.Badge},
 			},
 		})

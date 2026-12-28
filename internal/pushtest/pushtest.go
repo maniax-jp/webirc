@@ -93,8 +93,9 @@ func (s *Service) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // Payload は、通知の本文。
 type Payload struct {
-	WebPush      int  `json:"web_push"`
-	Mutable      bool `json:"mutable"`
+	WebPush      int    `json:"web_push"`
+	Mutable      bool   `json:"mutable"`
+	AppBadge     string `json:"app_badge"`
 	Notification struct {
 		Title, Body, Navigate, Tag string
 		AppBadge                   string `json:"app_badge"`

@@ -40,6 +40,7 @@ async function deliver(
   const navigate = `${site}#/c/${conv}/${message}`;
   const data = { navigate, conv, message, badge: 3 };
   const notification = { title, body, navigate, lang: 'ja', tag: `${conv}-${message}`, app_badge: '3', data };
+  const payload = { web_push: 8030, app_badge: '3', notification };
   const cdp = await page.context().newCDPSession(page);
   const registered = new Promise<string>((resolve) => {
     cdp.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => {
@@ -56,7 +57,7 @@ async function deliver(
   await cdp.send('ServiceWorker.deliverPushMessage', {
     origin: new URL(site).origin,
     registrationId,
-    data: JSON.stringify({ web_push: 8030, mutable: true, notification }),
+    data: JSON.stringify(payload),
   });
   await expect.poll(count).toBe(before + 1);
 }
@@ -167,8 +168,9 @@ test('T86 アイコンの数字が、読んでいないキーワードと 1 対 
   // 通知が届くと、サーバが数えた数字になり、読むと、残りの数になる
   const worker = await serviceWorker(pc);
   await worker.evaluate(() => {
-    navigator.setAppBadge = async (n) => {
+    navigator.setAppBadge = (n) => {
       (globalThis as unknown as Scope).badge = n;
+      return new Promise(() => {}); // 終わらなくても、通知は出す
     };
   });
   const id = Number((await query.getAttribute('href'))?.split('/').at(-1));
@@ -176,6 +178,12 @@ test('T86 アイコンの数字が、読んでいないキーワードと 1 対 
   await deliver(pc, id, last, kuro.nick, '1 対 1 の話');
   await expect.poll(() => worker.evaluate(() => (globalThis as unknown as Scope).badge)).toBe(3);
   await expect.poll(() => shown(worker)).toEqual([`${kuro.nick}|1 対 1 の話`]);
+  // iPhone が自分で表示した通知。data がない
+  await worker.evaluate(
+    (tag) => (globalThis as unknown as Scope).registration.showNotification('iPhone', { tag }),
+    `${id}-${last - 1}`,
+  );
+  await expect.poll(() => shown(worker)).toHaveLength(2);
   await query.click();
   await expect(query.locator('.badge')).toHaveCount(0);
   await expect.poll(number).toBeLessThanOrEqual(before - 2);

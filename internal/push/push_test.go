@@ -116,11 +116,14 @@ func TestNotify(t *testing.T) {
 			}
 			p := phone.Open(t, r.Body)
 			const target = app + "#/c/12/345"
-			if p.WebPush != 8030 || !p.Mutable || p.Notification.Title != n.Title || p.Notification.Body != n.Body || p.Notification.Navigate != target {
+			if p.WebPush != 8030 || p.Mutable || p.Notification.Title != n.Title || p.Notification.Body != n.Body || p.Notification.Navigate != target {
 				t.Errorf("内容: %+v", p)
 			}
-			if d := p.Notification.Data; d.Navigate != target || d.Conv != 12 || d.Message != 345 || d.Badge != 3 || p.Notification.AppBadge != "3" {
+			if d := p.Notification.Data; d.Navigate != target || d.Conv != 12 || d.Message != 345 || d.Badge != 3 {
 				t.Errorf("画面側で使う内容: %+v", p.Notification)
+			}
+			if p.AppBadge != "3" || p.Notification.AppBadge != "3" || p.Notification.Tag != "12-345" {
+				t.Errorf("iPhone が使う内容: %+v", p)
 			}
 			for name, want := range map[string]string{"Content-Encoding": "aes128gcm", "TTL": "86400", "Urgency": "high"} {
 				if r.Header.Get(name) != want {

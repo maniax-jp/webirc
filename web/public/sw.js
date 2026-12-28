@@ -43,16 +43,11 @@ async function serve(request, name) {
 
 // ---- 通知 ----
 
+// iPhone は、本文を自分で読んで表示するので、ここは動かない(宣言型の通知。internal/push を参照)
 worker.addEventListener('push', (event) => {
-  // iPhone は、本文を読み取った結果を event.notification に入れて渡し、表示も自分で行う(宣言型の通知)
-  const proposed = /** @type {{ notification?: Notification }} */ (event).notification;
-  const n = proposed ?? event.data?.json().notification;
-  if (!n) return;
-  const { title, body, tag, lang, data } = n;
-  if (data?.badge !== undefined) {
-    event.waitUntil(Promise.resolve(navigator.setAppBadge?.(data.badge)).catch(() => {}));
-  }
-  if (proposed) return;
+  if (!event.data) return;
+  const { title, body, tag, lang, data } = event.data.json().notification;
+  navigator.setAppBadge?.(data.badge).catch(() => {}); // 数字を出せない端末では、通知だけを出す
   const options = { body, tag, lang, data, icon: 'icons/icon-192.png' };
   event.waitUntil(inTurn(() => worker.registration.showNotification(title, options)));
 });
@@ -71,12 +66,13 @@ worker.addEventListener('message', (event) => {
 });
 
 /**
- * 読んだ発言の通知を片付ける。
+ * 読んだ発言の通知を片付ける。どの発言のものかは、タグで見分ける。iPhone が自分で表示した通知には、data がない。
  * @param {Map<number, number>} read 会話の番号と、読んだ最後の発言の番号
  */
 async function tidy(read) {
   for (const n of await worker.registration.getNotifications()) {
-    if (n.data?.message <= (read.get(n.data.conv) ?? Number.NEGATIVE_INFINITY)) n.close();
+    const [conv = 0, message = 0] = n.tag.split('-').map(Number);
+    if (message <= (read.get(conv) ?? -1)) n.close();
   }
 }
 
