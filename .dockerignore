@@ -1,0 +1,10 @@
+.git
+.github
+.tmp
+**/node_modules
+web/dist/*
+e2e
+data
+config
+.env
+*.md

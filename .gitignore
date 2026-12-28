@@ -1,0 +1,23 @@
+# 作業用の文書(リポジトリには入れない)
+.tmp/
+
+# 画面のビルド結果と部品
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+*.tsbuildinfo
+
+# 手元で作った実行ファイルとデータ
+/webirc
+/data/
+/config/
+
+# 秘密情報
+.env
+
+# 通しのテストの結果
+e2e/results/
+
+# エディタ
+.vscode/
+.idea/
