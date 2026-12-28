@@ -17,6 +17,7 @@ type network struct {
 	hub    *Hub
 	cfg    *config.Network
 	client *irc.Client
+	done   chan struct{} // client が接続を終えると閉じる
 
 	state   irc.State
 	server  string
@@ -43,17 +44,29 @@ const replyWait = 30 * time.Second
 
 func (n *network) charset() irc.Charset { return irc.ParseCharset(n.cfg.Encoding) }
 
+// start は、つなぎ始める。前の接続が残っていれば、終わるのを待つ(先につなぐと、自分の nick が使われている)。
 func (n *network) start() {
-	h := n.hub
-	client := irc.NewClient(irc.Config{
+	h, previous, done := n.hub, n.done, make(chan struct{})
+	var client *irc.Client
+	client = irc.NewClient(irc.Config{
 		Servers: slices.Clone(n.cfg.Servers), TLS: n.cfg.TLS, VerifyTLS: n.cfg.VerifyTLS(), Charset: n.charset(),
 		Nick: n.cfg.Nick, User: h.cfg.User.User, Name: h.cfg.User.Name, Password: n.cfg.Password,
 		Version: "webirc " + h.version, SendInterval: n.cfg.SendEvery(), Dial: h.dial, Logger: h.log.With("ネットワーク", n.cfg.Name),
 	}, func(e irc.Event) {
-		h.post(func() { n.handle(e) })
+		h.post(func() {
+			if n.client == client && slices.Contains(h.networks, n) { // 終えた接続から、遅れて届くことがある
+				n.handle(e)
+			}
+		})
 	})
-	n.client = client
-	h.clients.Go(func() { client.Run(context.Background()) })
+	n.client, n.done = client, done
+	h.clients.Go(func() {
+		defer close(done)
+		if previous != nil {
+			<-previous
+		}
+		client.Run(context.Background())
+	})
 }
 
 func (n *network) view() Network {

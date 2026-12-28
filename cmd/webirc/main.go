@@ -32,7 +32,7 @@ func main() {
 	case "hash-password":
 		err = hashPassword()
 	case "healthcheck":
-		err = healthcheck(*configPath)
+		err = healthcheck(*dataDir)
 	case "import":
 		err = importLogs(*configPath, *dataDir, flag.Args()[1:])
 	case "backup":

@@ -196,7 +196,7 @@ func (c *Client) quitting() bool {
 // Run は、Quit が呼ばれるか ctx が終わるまで、接続を保つ。
 func (c *Client) Run(ctx context.Context) {
 	fails := 0
-	for round := 0; ; round++ {
+	for round := 0; !c.quitting(); round++ {
 		lasted, reason := c.tryServers(ctx, round)
 		if ctx.Err() != nil || c.quitting() {
 			return

@@ -25,6 +25,8 @@ import (
 
 // serve は、webirc を動かす。SIGTERM か SIGINT を受けると、IRC に QUIT を送ってから終わる。
 func serve(configPath, dataDir string) error {
+	reload := make(chan os.Signal, 1)
+	signal.Notify(reload, syscall.SIGHUP) // 起動の途中で届いても、終わらないようにする
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	cfg, err := config.Load(configPath)
 	if err != nil {
@@ -67,6 +69,19 @@ func serve(configPath, dataDir string) error {
 			stop()
 		}
 	}()
+	if err := announce(dataDir, cfg.Web); err != nil {
+		return err
+	}
+	go func() {
+		for range reload {
+			cfg, err := config.Load(configPath)
+			if err != nil {
+				hub.Alert("設定を読み直せません。前の設定で動き続けます", err)
+			} else if hub.Reload(cfg) == nil {
+				log.Info("設定を読み直した")
+			}
+		}
+	}()
 	log.Info("起動した", "版", version, "待ち受け", cfg.Web.Listen, "公開パス", cfg.Web.BasePath)
 	hub.Run(ctx) // 終わるときに、画面への配信も止まる
 	log.Info("終了する")
@@ -84,21 +99,27 @@ func serve(configPath, dataDir string) error {
 	}
 }
 
-// healthcheck は、動いている webirc に問い合わせる。Docker の HEALTHCHECK から使う。
-func healthcheck(configPath string) error {
-	cfg, err := config.Load(configPath)
-	if err != nil {
-		return err
-	}
-	host, port, err := net.SplitHostPort(cfg.Web.Listen)
+// announce は、動作確認の問い合わせ先を、healthcheck のために書いておく。
+// 設定ファイルは、起動した後に書き換えられたり、間違いを含んだりすることがある。
+func announce(dataDir string, web config.Web) error {
+	host, port, err := net.SplitHostPort(web.Listen)
 	if err != nil {
 		return err
 	}
 	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
 		host = "127.0.0.1"
 	}
+	return os.WriteFile(filepath.Join(dataDir, healthName), []byte("http://"+net.JoinHostPort(host, port)+web.BasePath+"healthz"), 0o600)
+}
+
+// healthcheck は、動いている webirc に問い合わせる。Docker の HEALTHCHECK から使う。
+func healthcheck(dataDir string) error {
+	address, err := os.ReadFile(filepath.Join(dataDir, healthName))
+	if err != nil {
+		return fmt.Errorf("まだ起動していません: %w", err)
+	}
 	client := http.Client{Timeout: 8 * time.Second} // サーバは、書き込めないことを 3 秒で判断する
-	response, err := client.Get("http://" + net.JoinHostPort(host, port) + cfg.Web.BasePath + "healthz")
+	response, err := client.Get(string(address))
 	if err != nil {
 		return err
 	}

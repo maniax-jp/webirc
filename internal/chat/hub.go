@@ -60,7 +60,14 @@ type Hub struct {
 	notices  int              // 自動処理で送った文の数。送るときの識別子に使う
 
 	textFailed map[string]bool // テキストログを書けなかったところ
+	unseen     []string        // 画面が 1 つもつながっていないときに起きた異常。次につないだ画面に見せる
 }
+
+// maxUnseen は、後で見せるために取っておく異常の数。
+const maxUnseen = 10
+
+// farewell は、終わるときに、ほかの人に見える言葉。
+const farewell = "終了します"
 
 // recentSpeech は、起動したときに、最近話した人を調べる発言の数。
 const recentSpeech = 300
@@ -121,7 +128,7 @@ func (h *Hub) Run(ctx context.Context) {
 	}
 	h.stop()
 	for _, n := range h.networks {
-		n.client.Quit("終了します")
+		n.client.Quit(farewell)
 	}
 	done := make(chan struct{})
 	go func() { h.clients.Wait(); close(done) }()
@@ -239,7 +246,24 @@ func (h *Hub) save(c *conversation) {
 // alert は、利用者が知るべき異常を、記録と画面に出す。
 func (h *Hub) alert(what string, err error) {
 	h.log.Error(what, "理由", err)
-	h.broadcast("alert", map[string]string{"text": what + ": " + err.Error()})
+	h.show(what + ": " + err.Error())
+}
+
+// Alert は、Hub の外で起きた異常を、記録と画面に出す。
+func (h *Hub) Alert(what string, err error) { h.post(func() { h.alert(what, err) }) }
+
+// tell は、異常ではないが、利用者が知っておくべきことを、記録と画面に出す。
+func (h *Hub) tell(what string) {
+	h.log.Warn(what)
+	h.show(what)
+}
+
+func (h *Hub) show(text string) {
+	if len(h.subs) > 0 {
+		h.broadcast("alert", map[string]string{"text": text})
+	} else if len(h.unseen) < maxUnseen && !slices.Contains(h.unseen, text) {
+		h.unseen = append(h.unseen, text)
+	}
 }
 
 // record は、発言や出来事を保存し、画面に知らせる。
@@ -313,6 +337,10 @@ func (h *Hub) Subscribe() (*Subscription, Snapshot, error) {
 	err := h.do(func() {
 		h.subs[s] = true
 		snapshot = h.snapshot()
+		for _, text := range h.unseen {
+			h.show(text)
+		}
+		h.unseen = nil
 	})
 	return s, snapshot, err
 }

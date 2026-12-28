@@ -154,7 +154,7 @@ func (h *Hub) cannotSpeak(c *conversation) error {
 	switch {
 	case c.Kind == store.ServerConv:
 		return Problem("ここには発言できません。「/」で始まる命令は使えます")
-	case !c.net.online:
+	case c.net == nil || !c.net.online: // 設定を読み直して、ネットワークがなくなることもある
 		return errOffline
 	case c.isChannel() && !c.joined:
 		return errNotJoined

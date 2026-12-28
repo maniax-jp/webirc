@@ -196,13 +196,14 @@ func TestTextLogOddLines(t *testing.T) {
 			":shiro!~s@h NICK midori",
 			":irc.test 401 Taro nobody :No such nick",
 		)
+		now := time.Now().Format("15:04:05 ")
 		w.expectLogs(map[string]string{
-			"#a@main": "09:00:00 + Taro (Taro!~taro@client.test) to #a@main\n" +
-				"09:00:00 (#a@main:kuro) 権限のある人だけへ\n" +
-				"09:00:00 ! kuro (Killed (oper (だめ)))\n" +
-				"09:00:00 + shiro (shiro!~s@h) to #a@main\n" +
-				"09:00:00 shiro -> midori\n",
-			"#b@main": "09:00:00 + shiro (shiro!~s@h) to #b@main\n",
+			"#a@main": now + "+ Taro (Taro!~taro@client.test) to #a@main\n" +
+				now + "(#a@main:kuro) 権限のある人だけへ\n" +
+				now + "! kuro (Killed (oper (だめ)))\n" +
+				now + "+ shiro (shiro!~s@h) to #a@main\n" +
+				now + "shiro -> midori\n",
+			"#b@main": now + "+ shiro (shiro!~s@h) to #b@main\n",
 		})
 	})
 }
@@ -233,7 +234,7 @@ func TestTextLogFailure(t *testing.T) {
 
 		os.Remove(folder)
 		c.Send(":kuro!~k@h PRIVMSG #a :五")
-		if got := w.logs()["#a@main"]; got != "09:00:00 <#a@main:kuro> 五\n" {
+		if got := w.logs()["#a@main"]; got != time.Now().Format("15:04:05 ")+"<#a@main:kuro> 五\n" {
 			t.Errorf("直った後: %q", got)
 		}
 		os.RemoveAll(folder)

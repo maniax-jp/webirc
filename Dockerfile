@@ -23,4 +23,7 @@ FROM gcr.io/distroless/static-debian13:nonroot
 COPY --from=server /webirc /webirc
 EXPOSE 8080
 HEALTHCHECK --interval=1m --timeout=10s --start-period=30s --start-interval=1s CMD ["/webirc", "healthcheck"]
+# 初期値と同じだが、書いておく。書かないと、docker kill -s HUP で設定を読み直させた後に異常終了したとき、
+# Docker が「利用者が止めた」とみなして、自動で起動し直さなくなる
+STOPSIGNAL SIGTERM
 ENTRYPOINT ["/webirc"]

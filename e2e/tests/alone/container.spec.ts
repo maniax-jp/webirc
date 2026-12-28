@@ -54,6 +54,7 @@ test('T108 イメージに、実行ファイルのほかに何も加えていな
   const [{ Config: config }] = JSON.parse(docker(`image inspect ${image}`));
   const names = config.Env.map((e: string) => e.split('=')[0]);
   expect(names.sort()).toEqual(['PATH', 'SSL_CERT_FILE']);
+  expect(config.StopSignal).toBe('SIGTERM'); // 書いていないと、SIGHUP を送った後の自動再起動が効かない
   const history = docker(`history --no-trunc --format {{.CreatedBy}} ${image}`).trim().split('\n');
   expect(history.filter((line) => /^(COPY|ADD|RUN) /.test(line))).toEqual([
     'COPY /webirc /webirc # buildkit',

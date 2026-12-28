@@ -47,6 +47,9 @@ func play(t *testing.T, cfg *config.Config, test func(t *testing.T, w *world)) {
 		for _, n := range cfg.Networks {
 			w.servers[n.Servers[0]] = irctest.NewServer(t)
 		}
+		for _, name := range []string{"three", "other", "new"} { // 後から設定に足すネットワーク
+			w.servers[name+":6667"] = irctest.NewServer(t)
+		}
 		w.start()
 		defer func() { w.stop() }()
 		test(t, w)

@@ -18,6 +18,7 @@ import (
 const (
 	databaseName = "webirc.db"
 	lockName     = "webirc.lock"
+	healthName   = "webirc.health"
 	textFolder   = "log"
 )
 

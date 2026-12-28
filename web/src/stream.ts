@@ -165,7 +165,7 @@ function receive(name: string, data: any): void {
       store.settings.value = data;
       break;
     case 'alert':
-      store.alerts.value = [...store.alerts.value, data.text];
+      if (!store.alerts.value.includes(data.text)) store.alerts.value = [...store.alerts.value, data.text];
       break;
   }
 }

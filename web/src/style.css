@@ -213,6 +213,7 @@ time,
 }
 .ask span {
   flex: 1 1 auto;
+  white-space: pre-line;
 }
 .ask button {
   min-height: 34px;
