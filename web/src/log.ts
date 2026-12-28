@@ -111,12 +111,18 @@ export function longTime(time: number, now = Date.now()): string {
   return short.includes(':') ? short : `${short} ${clock(time)}`;
 }
 
+/**
+ * 最後の発言の新しい順に比べる。時計は合わせ直したときに戻ることがあるので、届いた順(番号の順)で比べる。
+ * 取り込んだ過去ログ(負の番号)どうしだけは、番号が時刻の順とは限らないので、時刻で比べる
+ */
+function byLast({ last: a }: Conversation, { last: b }: Conversation): number {
+  if (!a || !b) return Number(!a) - Number(!b);
+  return a.id < 0 && b.id < 0 ? b.time - a.time : b.id - a.id;
+}
+
 /** 会話を並べる。recent は未読のあるもの、新しい発言のあるものの順。fixed は設定ファイルの順 */
 export function sortConversations(list: Conversation[], order: Settings['order']): Conversation[] {
   const fixed = (a: Conversation, b: Conversation) => a.order - b.order || a.id - b.id;
   if (order === 'fixed') return list.toSorted(fixed);
-  const last = (c: Conversation) => c.last?.time ?? 0;
-  return list.toSorted(
-    (a, b) => Number(b.unread > 0) - Number(a.unread > 0) || last(b) - last(a) || fixed(a, b),
-  );
+  return list.toSorted((a, b) => Number(b.unread > 0) - Number(a.unread > 0) || byLast(a, b) || fixed(a, b));
 }

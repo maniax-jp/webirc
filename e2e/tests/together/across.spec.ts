@@ -47,40 +47,6 @@ test('T58 キーワードに一致した発言が、新しい順に並び、押�
   await expect(own(phone).first()).toBeVisible();
 });
 
-test('T58 一覧の途中から発言を開いて戻ると、同じところに戻る。開き直すと、いちばん上から出る', async ({
-  kuro,
-  room,
-  api,
-  phone,
-}) => {
-  const mark = unique('印');
-  const lines = Array.from({ length: 60 }, (_, i) => `たろう、${mark} の ${i + 1} 番`);
-  await kuro.flood(room.name, lines);
-  await arrived(api, room, lines[59] as string);
-  await phone.goto(site);
-  await phone.getByRole('link', { name: 'キーワード' }).tap();
-  // 続きを読み込みながら、下へたどる
-  const item = phone.locator('.result', { hasText: `${mark} の 5 番` });
-  await expect(async () => {
-    await phone.locator('.result').last().scrollIntoViewIfNeeded();
-    expect(await item.count()).toBe(1);
-  }).toPass();
-  await item.scrollIntoViewIfNeeded();
-  const { y } = (await item.boundingBox()) as { y: number };
-  await item.tap();
-  await expect(phone.locator('.m.found')).toContainText(`${mark} の 5 番`);
-  // 読んでいる間に新しいものが上に加わっても、位置は動かない
-  kuro.say(room.name, `たろう、${mark} の新しい話`);
-  await arrived(api, room, `たろう、${mark} の新しい話`);
-  await phone.goBack();
-  await expect(phone.locator('.result', { hasText: `${mark} の新しい話` })).toBeAttached();
-  await expect.poll(async () => Math.abs(((await item.boundingBox())?.y ?? 0) - y)).toBeLessThan(2);
-
-  await phone.getByRole('button', { name: '戻る' }).tap();
-  await phone.getByRole('link', { name: 'キーワード' }).tap();
-  await expect(phone.locator('.result').first()).toBeInViewport();
-});
-
 test('T58 未読が会話ごとにまとまり、読むと消える', async ({ kuro, room, api, phone, pc }) => {
   const other = unique('#t');
   const id = await api.join(other);

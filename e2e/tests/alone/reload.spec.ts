@@ -1,6 +1,6 @@
 // 動いたまま、設定ファイルの変更を反映する
 import fs from 'node:fs';
-import { docker, expect, openRoom, said, test, unique } from '../../lib/site.ts';
+import { docker, expect, openRoom, type Room, said, test, unique } from '../../lib/site.ts';
 
 const folder = 'run/one/config';
 const file = `${folder}/config.yaml`;
@@ -13,7 +13,13 @@ function apply(text: string): void {
   docker('kill -s HUP', 'webirc');
 }
 
-test('T100 足したチャンネルに入り、変えたネットワークだけがつなぎ直す', async ({ kuro, room, pc, phone }) => {
+test('T100 足したチャンネルに入り、変えたネットワークだけがつなぎ直す', async ({
+  kuro,
+  room,
+  api,
+  pc,
+  phone,
+}) => {
   const original = fs.readFileSync(file, 'utf8');
   const added = unique('#add');
   await kuro.join(added);
@@ -46,6 +52,9 @@ test('T100 足したチャンネルに入り、変えたネットワークだけ
       kuro.send('WHOIS Taro2');
       await kuro.wait(/ 311 \S+ Taro2 /, 500);
     }).toPass({ timeout: 15_000 });
+    // 設定から消しただけでは、入ったままになる
+    const { conversations } = await api.call<{ conversations: Room[] }>('GET', 'conversations');
+    await api.call('DELETE', `conversations/${conversations.find((c) => c.name === added)?.id}`);
   }
 });
 

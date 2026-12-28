@@ -10,7 +10,7 @@ const firstWait = 3_000; // つながるまで待つ時間。最初は、固ま�
 const openWait = 8_000;
 const silentWait = 45_000; // サーバは 20 秒ごとに合図を送ってくる。これだけ途絶えたら、固まったとみなす
 const hiddenLimit = 10_000; // これより長く隠れていたら、つながって見えても信用しない
-const retryWaits = [500, 1_000, 2_000, 5_000, 10_000];
+const retryWaits = [500, 500, 1_000, 2_000, 5_000, 10_000]; // 続けてつながらなかった回数ごとの、次に試すまでの時間
 
 /** しばらくつながっていない。短い途切れでは知らせない */
 export const lost = signal(false);
@@ -30,7 +30,7 @@ export const serverVersion = signal('');
 let current: AbortController | null = null;
 let hurry: () => void = () => {}; // 待つのをやめさせる
 let hurried = false;
-let fails = 0;
+let fails = 0; // 続けてつながらなかった回数
 
 /** いまの接続を捨てて、すぐにつなぎ直す */
 export function reconnect(): void {
@@ -51,9 +51,10 @@ export async function run(): Promise<void> {
       // 切れたか、つながらなかった
     }
     current.abort(); // 途中でやめたときに、通信を残さない
+    if (!live.value && !hurried) fails++;
     live.value = '';
     if (!hurried) {
-      const wait = retryWaits[Math.min(fails++, retryWaits.length - 1)];
+      const wait = retryWaits[Math.min(fails, retryWaits.length - 1)];
       await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, wait);
         hurry = () => {

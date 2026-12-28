@@ -234,9 +234,12 @@ it('一覧の時刻', () => {
 });
 
 it('T57: 会話の並び順', () => {
-  const conv = (id: number, unread: number, time: number, order = 1 << 30) =>
-    ({ id, unread, order, last: time ? { time } : undefined }) as Conversation;
+  const conv = (id: number, unread: number, last: number, order = 1 << 30, time = last) =>
+    ({ id, unread, order, last: last ? { id: last, time } : undefined }) as Conversation;
   const list = [conv(1, 0, 50, 2), conv(2, 3, 10, 0), conv(3, 0, 90), conv(4, 1, 20, 1), conv(5, 0, 0)];
   expect(sortConversations(list, 'recent').map((c) => c.id)).toEqual([4, 2, 3, 1, 5]);
   expect(sortConversations(list, 'fixed').map((c) => c.id)).toEqual([2, 4, 1, 3, 5]);
+  // 時計が戻っても、届いた順に並ぶ。過去ログだけの会話は、その後に、時刻の順に並ぶ
+  const odd = [conv(1, 0, 7, 0, 900), conv(2, 0, 8, 0, 100), conv(3, 0, -1, 0, 10), conv(4, 0, -5, 0, 20)];
+  expect(sortConversations(odd, 'recent').map((c) => c.id)).toEqual([2, 1, 4, 3]);
 });
