@@ -34,7 +34,7 @@ type Report struct {
 	Imported      int            // 取り込んだ行
 	First, Last   time.Time      // 取り込んだ最初と最後の行の時刻
 	Conversations int            // 取り込んだ行のある会話
-	Recorded      int            // webirc が記録を始めた後なので、取り込まなかった行
+	Recorded      int            // webirc も記録しているので、取り込まなかった行
 	Requests      int            // 画面に出さない CTCP の要求と返事なので、取り込まなかった行
 	Converted     Lines          // UTF-8 ではなかったので、文字コードを見分けて読んだ行
 	Unreadable    Lines          // 読めなかった行
@@ -292,7 +292,8 @@ func (im *importer) add(e entry, folder string, at time.Time) error {
 		m.Nick = e.partner
 	}
 	im.identify(&m, c.Network)
-	if start := im.started[c.ID]; start > 0 && at.UnixMilli() >= start-start%1000 {
+	// 1 対 1 の発言は、並べて動かしている間、tiarra と webirc の別々の nick に届く。同じものはないので、すべて取り込む
+	if start := im.started[c.ID]; c.Kind != store.QueryConv && start > 0 && at.UnixMilli() >= start-start%1000 {
 		im.report.Recorded++
 		return nil
 	}

@@ -146,8 +146,14 @@ func TestImport(t *testing.T) {
 	if err := db.SaveConversation(&existing); err != nil {
 		t.Fatal(err)
 	}
+	if at, err := db.Imported(); at != 0 || err != nil {
+		t.Errorf("取り込む前の時刻: %d, %v", at, err)
+	}
 	files := golden(t)
 	r := run(t, put(t, files), db)
+	if at, err := db.Imported(); time.Since(time.UnixMilli(at)) > time.Minute || err != nil {
+		t.Errorf("取り込んだ時刻: %d, %v", at, err)
+	}
 	if r.Unreadable.Count != 0 || r.Converted.Count != 0 || r.Recorded != 0 || len(r.Unknown) != 0 || r.Conversations != 12 {
 		t.Errorf("結果: %+v", r)
 	}
@@ -265,6 +271,27 @@ func TestImportAgain(t *testing.T) {
 	}
 	if now := all(t, db); fmt.Sprint(now) != fmt.Sprint(first) {
 		t.Errorf("失敗した後に変わった: %v", now)
+	}
+}
+
+// T48: tiarra と並べて動かしている間に、tiarra にだけ届いた 1 対 1 の発言も残る。
+func TestImportPrivateWhileParallel(t *testing.T) {
+	db := open2(t)
+	c := store.Conversation{Network: "main", Name: "Kuro", Kind: store.QueryConv, Open: true}
+	if err := db.SaveConversation(&c); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 28, 12, 0, 0, 0, time.Local)
+	if err := db.AddMessage(&store.Message{Conv: c.ID, Kind: store.Privmsg, Nick: "Kuro", Body: "webirc への話", Time: at.UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	r := run(t, put(t, map[string]string{"priv/2026.12.28": "11:00:00 -kuro- 前の話\n13:00:00 -kuro- tiarra への話\n13:00:01 >kuro@main< 返事\n"}), db)
+	var bodies []string
+	for _, m := range all(t, db)["Kuro@main"].list {
+		bodies = append(bodies, m.Body)
+	}
+	if want := []string{"前の話", "tiarra への話", "返事", "webirc への話"}; !slices.Equal(bodies, want) || r.Recorded != 0 {
+		t.Errorf("%q, want %q(%+v)", bodies, want, r)
 	}
 }
 

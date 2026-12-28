@@ -75,7 +75,7 @@ func summary(r *textlog.Report) string {
 		textlog.Lines
 		what string
 	}{
-		{textlog.Lines{Count: r.Recorded}, "行は、webirc が記録を始めた後なので、取り込みませんでした"},
+		{textlog.Lines{Count: r.Recorded}, "行は、webirc も記録しているので、取り込みませんでした"},
 		{textlog.Lines{Count: r.Requests}, "行は、画面に出さない CTCP の要求と返事なので、取り込みませんでした"},
 		{r.Converted, "行は、UTF-8 ではなかったので、文字コードを見分けて読みました。例:"},
 		{r.Unreadable, "行は、読めませんでした。例:"},

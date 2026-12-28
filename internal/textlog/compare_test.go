@@ -29,7 +29,9 @@ func TestCompare(t *testing.T) {
 		}, "\n") + "\n",
 		"#雑談@main/2026.12.29":     "00:00:05 <#雑談@main:shiro> まだ片方だけ\n",
 		"#tiarra@main/2026.12.28": "10:00:00 <#tiarra@main:kuro> 話\n",
-		"priv/2026.12.28":         "10:00:00 -kuro- tiarra への話\n",
+		// tiarra では何も話していないチャンネル。名乗っている nick は、ほかのチャンネルからわかる
+		"#静か@main/2026.12.28": "10:00:00 <#静か@main:kuro> http://example.com/\n",
+		"priv/2026.12.28":     "10:00:00 -kuro- tiarra への話\n",
 	})
 	ours := put(t, map[string]string{
 		"#雑談@main/2026.12.28": strings.Join([]string{
@@ -46,6 +48,7 @@ func TestCompare(t *testing.T) {
 		}, "\n") + "\n",
 		"#雑談@main/2026.12.29":     "00:00:00 <#雑談@main:shiro> 日付の変わり目\n",
 		"#webirc@main/2026.12.28": "10:00:00 <#webirc@main:kuro> 話\n",
+		"#静か@main/2026.12.28":     "10:00:00 <#静か@main:kuro> http://example.com/\n10:00:01 (#静か@main:Taro) tiarra が投稿したタイトル\n",
 		"priv/2026.12.28":         "10:00:00 -kuro- webirc への話\n",
 	})
 	now := time.Date(2026, 12, 29, 0, 0, 14, 0, time.Local)
@@ -56,8 +59,11 @@ func TestCompare(t *testing.T) {
 	if want := []string{"#tiarra@main", "#webirc@main"}; !slices.Equal(c.Alone, want) {
 		t.Errorf("片方だけ: %q", c.Alone)
 	}
-	if len(c.Channels) != 1 {
+	if len(c.Channels) != 2 {
 		t.Fatalf("%+v", c.Channels)
+	}
+	if d := c.Channels[1]; d.Channel != "#静か@main" || d.Same != 1 || d.Titles != 1 || len(d.Extra) != 0 {
+		t.Errorf("%+v", d)
 	}
 	d := c.Channels[0]
 	if d.Channel != "#雑談@main" || d.Same != 8 || d.Titles != 1 {

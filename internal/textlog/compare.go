@@ -18,6 +18,9 @@ const tolerance = 2 * time.Second
 // settle は、比べる直前の、まだ片方にしか書かれていないかもしれない時間。
 const settle = 10 * time.Second
 
+// lookBack は、tiarra が名乗っている nick を調べるために、比べ始める日よりさかのぼる日数。
+const lookBack = 30
+
 // Comparison は、tiarra と webirc のログを比べた結果。
 type Comparison struct {
 	Channels []Difference
@@ -60,24 +63,51 @@ func Compare(theirs, ours string, since, now time.Time) (*Comparison, error) {
 		}
 	}
 	result := &Comparison{}
+	mine := map[string][]record{}
+	first := now
 	for _, name := range sortedKeys(channels) {
 		if channels[name] != 3 {
 			result.Alone = append(result.Alone, name)
 			continue
 		}
-		mine, err := records(filepath.Join(ours, name), since, now.Add(-settle))
+		list, err := records(filepath.Join(ours, name), since, now.Add(-settle))
 		if err != nil {
 			return nil, err
 		}
-		if len(mine) == 0 {
+		if len(list) > 0 {
+			mine[name] = list
+			if list[0].at.Before(first) {
+				first = list[0].at
+			}
+		}
+	}
+	// tiarra が名乗っている nick は、自分が発言したチャンネルのログからしかわからないので、ネットワークごとにまとめて調べる
+	names := map[string]map[string]bool{}
+	for name, where := range channels {
+		if where == 2 {
 			continue
 		}
-		start := mine[0].at
-		his, err := records(filepath.Join(theirs, name), start.Add(-tolerance), now.Add(-settle))
+		list, err := records(filepath.Join(theirs, name), first.AddDate(0, 0, -lookBack), now)
 		if err != nil {
 			return nil, err
 		}
-		result.Channels = append(result.Channels, difference(name, his, mine))
+		_, network := unfolder(name)
+		if names[network] == nil {
+			names[network] = map[string]bool{}
+		}
+		for _, r := range list {
+			if r.self {
+				names[network][r.nick] = true
+			}
+		}
+	}
+	for _, name := range sortedKeys(mine) {
+		his, err := records(filepath.Join(theirs, name), mine[name][0].at.Add(-tolerance), now.Add(-settle))
+		if err != nil {
+			return nil, err
+		}
+		_, network := unfolder(name)
+		result.Channels = append(result.Channels, difference(name, his, mine[name], names[network]))
 	}
 	if len(result.Channels) == 0 {
 		return nil, errors.New("比べられるチャンネルがありません。tiarra の log フォルダを指定してください")
@@ -118,15 +148,12 @@ func records(folder string, from, to time.Time) ([]record, error) {
 	return list, nil
 }
 
-func difference(name string, theirs, ours []record) Difference {
+// difference は、1 つのチャンネルを比べる。names は、tiarra が名乗っている nick。
+func difference(name string, theirs, ours []record, names map[string]bool) Difference {
 	d := Difference{Channel: name, From: ours[0].at, To: ours[len(ours)-1].at}
-	names := map[string]bool{} // tiarra が名乗っている nick
 	waiting := map[string][]int{}
 	for i, r := range theirs {
 		waiting[r.key] = append(waiting[r.key], i)
-		if r.self {
-			names[r.nick] = true
-		}
 		if r.at.After(d.To) {
 			d.To = r.at
 		}
