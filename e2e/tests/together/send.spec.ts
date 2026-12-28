@@ -116,6 +116,7 @@ test('T60 命令の返事は、打った会話に出る。知らない命令は�
   await kuro.wait(/ :\/hoge は、命令ではない$/);
   await type('/me は席を立った');
   await expect(pc.locator('.m.k-action p')).toHaveText('* Taro は席を立った');
+  await kuro.wait(/ACTION は席を立った/);
   expect(kuro.heard(room.name)).toEqual(['/hoge は、命令ではない', '\x01ACTION は席を立った\x01']);
   // 返事は保存しないので、開き直すと消える
   await pc.reload();
