@@ -33,6 +33,9 @@ type network struct {
 	replyUntil time.Time
 	replies    int           // これまでに表示した返事の行数
 	serverConv *conversation // サーバからのお知らせの会話
+
+	grants   []grant // オペ権限を渡すのを待っている人
+	granting bool    // 渡す処理が動いている
 }
 
 // replyWait は、命令を打ってから、その返事とみなす時間。
@@ -128,6 +131,7 @@ func (n *network) offline(reason string) {
 	n.waiters = nil
 	n.hub.failSends(n)
 	for _, c := range n.conversations() {
+		c.regain = nil
 		if c.joined {
 			c.leave()
 			n.hub.add(c, store.Message{Kind: store.Disconnect, Nick: n.nick, Body: reason, Self: true}, now)
@@ -219,6 +223,9 @@ func (n *network) receive(m irc.Message, at time.Time) {
 }
 
 func (n *network) process(m irc.Message, at time.Time) {
+	if n.collect(m) {
+		return
+	}
 	self := n.isMe(m.Nick)
 	switch m.Command {
 	case "001":
@@ -289,8 +296,18 @@ func (n *network) process(m irc.Message, at time.Time) {
 		}
 	case "366": // 参加者の一覧の終わり
 		if c := n.find(m.Param(1)); c != nil && c.names != nil {
+			for key, m := range c.names { // 前からいる人は、同じ人として扱い続ける
+				if old := c.members[key]; old != nil {
+					*old = *m
+					c.names[key] = old
+				}
+			}
 			c.members, c.names = c.names, nil
 			n.hub.membersChanged(c)
+			if c.entering {
+				c.entering = false
+				n.entered(c)
+			}
 		}
 	default:
 		n.onReply(m, at)
@@ -308,7 +325,7 @@ func (n *network) onJoin(m irc.Message, self bool, at time.Time) {
 			}
 		}
 		c.leave()
-		c.joined, c.problem, c.Open = true, "", true
+		c.joined, c.entering, c.problem, c.Open = true, true, "", true
 		c.Name = name // 大文字と小文字は、サーバでの書き方に合わせる
 		n.hub.save(c)
 	}
@@ -319,6 +336,9 @@ func (n *network) onJoin(m irc.Message, self bool, at time.Time) {
 	n.hub.add(c, store.Message{Kind: store.Join, Nick: m.Nick, Body: m.User + "@" + m.Host, Self: self}, at)
 	n.hub.update(c)
 	n.hub.membersChanged(c)
+	if !self {
+		n.welcome(c, m.Nick)
+	}
 }
 
 func (n *network) onPart(m irc.Message, self bool, at time.Time) {
@@ -329,12 +349,19 @@ func (n *network) onPart(m irc.Message, self bool, at time.Time) {
 	c.removeMember(m.Nick)
 	if self {
 		c.leave()
+		if r := c.regain; r != nil && r.rejoining {
+			c.problem = "オペ権限を取り戻すために、入り直しています"
+			n.client.Join(irc.Channel{Name: c.Name, Key: n.keyOf(c.Name)})
+		} else {
+			c.regain = nil
+		}
 	}
 	n.hub.add(c, store.Message{Kind: store.Part, Nick: m.Nick, Body: m.Param(1), Self: self}, at)
 	if self {
 		n.hub.update(c)
 	}
 	n.hub.membersChanged(c)
+	n.left(c)
 }
 
 func (n *network) onKick(m irc.Message, at time.Time) {
@@ -347,6 +374,7 @@ func (n *network) onKick(m irc.Message, at time.Time) {
 	kicked := n.isMe(target)
 	if kicked {
 		c.leave()
+		c.regain = nil
 		c.problem = m.Nick + " にキックされました"
 		if m.Param(2) != "" {
 			c.problem += ": " + m.Param(2)
@@ -357,6 +385,7 @@ func (n *network) onKick(m irc.Message, at time.Time) {
 		n.hub.update(c)
 	}
 	n.hub.membersChanged(c)
+	n.left(c)
 }
 
 func (n *network) onQuit(m irc.Message, at time.Time) {
@@ -364,6 +393,7 @@ func (n *network) onQuit(m irc.Message, at time.Time) {
 		if c.removeMember(m.Nick) || c.Kind == store.QueryConv && c.Open && n.features.same(c.Name, m.Nick) {
 			n.hub.add(c, store.Message{Kind: store.Quit, Nick: m.Nick, Body: m.Param(0)}, at)
 			n.hub.membersChanged(c)
+			n.left(c)
 		}
 	}
 }
@@ -382,7 +412,8 @@ func (n *network) onNick(m irc.Message, self bool, at time.Time) {
 		}
 		if old != nil {
 			c.removeMember(m.Nick)
-			c.addMember(to, old.symbols)
+			old.nick = to
+			c.members[n.features.fold(to)] = old
 			if id, ok := c.spoke[strings.ToLower(m.Nick)]; ok {
 				c.spoke[strings.ToLower(to)] = id
 			}

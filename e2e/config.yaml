@@ -19,5 +19,7 @@ networks:
     nick: "@NICK@2"
     channels: ["#予備"]
 auto:
+  new_channel_mode: "@MODE@"
+  give_op: false # いつ権限を渡すかが決まっていないので、ほかのテストの邪魔をしないように止める
   title:
     enabled: false

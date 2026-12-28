@@ -276,6 +276,7 @@ func (n *network) onReply(m irc.Message, at time.Time) {
 // joinFailed は、参加できなかった理由を会話に残す。
 func (n *network) joinFailed(m irc.Message) {
 	if c := n.find(m.Param(1)); c != nil && c.isChannel() && !c.joined {
+		c.regain = nil
 		c.problem = "参加できません: " + problemText(m)
 		n.hub.update(c)
 	}

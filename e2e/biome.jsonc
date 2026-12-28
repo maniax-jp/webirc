@@ -1,7 +1,7 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "extends": ["../web/biome.json"],
-  "files": { "includes": ["!node_modules", "!run", "!results"] },
+  "files": { "includes": ["!node_modules", "!run", "!base.yml", "!results"] },
   "linter": {
     "rules": {
       // Playwright の部品は、使わない引数も {} と書かなければならない

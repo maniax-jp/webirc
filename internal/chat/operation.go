@@ -150,14 +150,7 @@ func (n *network) startJoin(name, key string) (*waiter, error) {
 		return w, nil
 	}
 	if key == "" { // 前に使ったキーで入り直す
-		for _, ch := range n.cfg.AutoJoin() {
-			if n.features.same(ch.Name, name) {
-				key = ch.Key
-			}
-		}
-		if key == "" && c != nil {
-			key = c.JoinKey
-		}
+		key = n.keyOf(name)
 	}
 	n.client.Join(irc.Channel{Name: name, Key: key})
 	var w *waiter
@@ -177,6 +170,19 @@ func (n *network) startJoin(name, key string) (*waiter, error) {
 		}
 	})
 	return w, nil
+}
+
+// keyOf は、チャンネルに入るときに使うキーを返す。
+func (n *network) keyOf(channel string) string {
+	for _, ch := range n.cfg.AutoJoin() {
+		if ch.Key != "" && n.features.same(ch.Name, channel) {
+			return ch.Key
+		}
+	}
+	if c := n.find(channel); c != nil {
+		return c.JoinKey
+	}
+	return ""
 }
 
 // Close は、会話を一覧から消す。チャンネルなら退出する。

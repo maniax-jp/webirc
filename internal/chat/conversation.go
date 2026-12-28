@@ -15,9 +15,13 @@ type conversation struct {
 	net   *network // 設定ファイルから消えたネットワークの会話では nil
 	order int      // 設定ファイルに書いた順
 
-	joined  bool
-	leaving bool   // 退出の操作をして、サーバの返事を待っている
-	problem string // 参加できない理由
+	joined   bool
+	entering bool   // 参加してから、参加者の一覧がそろうまでの間
+	leaving  bool   // 退出の操作をして、サーバの返事を待っている
+	problem  string // 参加できない理由
+
+	regain      *regain   // オペ権限を取り戻している途中
+	regainAfter time.Time // これより前は、取り戻そうとしない
 
 	topic   string
 	topicBy string
@@ -65,7 +69,7 @@ func (c *conversation) removeMember(nick string) bool {
 
 // leave は、チャンネルにいない状態にする。
 func (c *conversation) leave() {
-	c.joined, c.leaving = false, false
+	c.joined, c.entering, c.leaving = false, false, false
 	c.members, c.names = nil, nil
 	c.topic, c.topicBy, c.topicAt = "", "", time.Time{}
 }

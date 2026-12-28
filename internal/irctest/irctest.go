@@ -162,6 +162,23 @@ func (c *Conn) Quiet(d time.Duration) {
 	}
 }
 
+// During は、d の間に届いた行を返す。
+func (c *Conn) During(d time.Duration) []Line {
+	end := time.After(d)
+	var list []Line
+	for {
+		select {
+		case line, ok := <-c.lines:
+			if !ok {
+				return list
+			}
+			list = append(list, line)
+		case <-end:
+			return list
+		}
+	}
+}
+
 // Closed は、webirc から切断されるのを待つ。それまでに届いた行を返す。
 func (c *Conn) Closed() []Line {
 	c.tb.Helper()
