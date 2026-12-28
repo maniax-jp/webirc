@@ -113,6 +113,84 @@ func TestNextServer(t *testing.T) {
 	})
 }
 
+// T120: 1 つの名前に複数のアドレスがあれば、順に試す。つながっても受け付けてくれないサーバで、止まらない。
+func TestAddresses(t *testing.T) {
+	cfg := baseConfig()
+	cfg.Lookup = func(_ context.Context, host string) ([]string, error) {
+		if host != "one" {
+			return nil, &net.DNSError{Name: host, IsNotFound: true}
+		}
+		return []string{"192.0.2.1", "192.0.2.2", "192.0.2.3", "2001:db8::4", "2001:db8::5"}, nil
+	}
+	refused := func(address string) bool { return address == "192.0.2.1:6667" || address == "[2001:db8::5]:6667" }
+	addresses := func(f *fixture) (list []string) {
+		for _, d := range f.Dials() {
+			list = append(list, d.Address)
+		}
+		return list
+	}
+	t.Run("受け付けてもらえるまで試し、次は、そこから試す", func(t *testing.T) {
+		bubble(t, cfg, func(t *testing.T, f *fixture) {
+			f.Refuse(refused)
+			f.begin()
+			c := f.Accept() // 待たせた後に、理由を言わずに切る
+			c.Send(":irc.test 020 * :Please wait while we process your connection.")
+			time.Sleep(100 * time.Second)
+			c.Close()
+			f.Accept().Closed() // 何も言わない
+			c = f.Accept()
+			c.Login("Taro")
+			wait[irc.Online](t, f)
+			want := []string{"192.0.2.1:6667", "192.0.2.2:6667", "192.0.2.3:6667", "[2001:db8::4]:6667"}
+			if got := addresses(f); !slices.Equal(got, want) || time.Since(f.start) != 115*time.Second {
+				t.Errorf("%v 後に %q", time.Since(f.start), got)
+			}
+			c.Close()
+			c = f.Accept()
+			if c.Address != "[2001:db8::4]:6667" {
+				t.Errorf("切れた後に試した先: %s", c.Address)
+			}
+			c.Login("Taro")
+			wait[irc.Online](t, f)
+		})
+	})
+	t.Run("どこにも入れなければ、サーバの断った理由を知らせる", func(t *testing.T) {
+		cfg := cfg
+		cfg.Servers = []string{"none:6667", "one:6667"}
+		bubble(t, cfg, func(t *testing.T, f *fixture) {
+			f.Refuse(func(address string) bool { return address != "192.0.2.3:6667" })
+			f.begin()
+			f.Accept().Send("ERROR :Closing Link: Taro (Too many host connections (global))")
+			for {
+				if s := wait[irc.Status](t, f); s.State == irc.Waiting {
+					if want := "サーバに切断されました: Closing Link: Taro (Too many host connections (global))"; s.Reason != want {
+						t.Errorf("理由: %q", s.Reason)
+					}
+					break
+				}
+			}
+			if got := addresses(f); len(got) != 5 {
+				t.Errorf("試した先: %q", got)
+			}
+		})
+	})
+	t.Run("名前を引けない", func(t *testing.T) {
+		cfg := cfg
+		cfg.Servers = []string{"none:6667"}
+		bubble(t, cfg, func(t *testing.T, f *fixture) {
+			f.begin()
+			for {
+				if s := wait[irc.Status](t, f); s.State == irc.Waiting {
+					if s.Reason != "ホスト名が見つかりません: none" || len(f.Dials()) != 0 {
+						t.Errorf("%q, %v", s.Reason, f.Dials())
+					}
+					return
+				}
+			}
+		})
+	})
+}
+
 // T119: 接続先が 1 つだけのときは、受け付けの遅いサーバを 3 分まで待つ。断られたら、すぐに理由を知らせる。
 func TestSlowServer(t *testing.T) {
 	const checking = ":irc.test 020 * :Please wait while we process your connection."

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -42,7 +43,7 @@ var retryWaits = []time.Duration{15 * time.Second, 30 * time.Second, time.Minute
 
 // Config は、1 つのネットワークへのつなぎ方。
 type Config struct {
-	Servers   []string // host:port。順に試す
+	Servers   []string // host:port。順に試す。名前に複数のアドレスがあれば、それも 1 つずつ試す
 	TLS       bool
 	VerifyTLS bool
 	Charset   Charset
@@ -56,6 +57,7 @@ type Config struct {
 
 	RootCAs *x509.CertPool                                                       // 省くと、システムが信頼する発行元を使う
 	Dial    func(ctx context.Context, network, address string) (net.Conn, error) // 省くと普通につなぐ
+	Lookup  func(ctx context.Context, host string) ([]string, error)             // 名前のアドレスを引く。Dial も省くと普通に引き、Dial だけがあれば引かない
 	Logger  *slog.Logger
 }
 
@@ -126,15 +128,19 @@ type Client struct {
 	quitReason string
 
 	// ここから下は Run だけが使う
-	wanted  string // 名乗りたい nick
-	nickLen int
-	ctcpAt  time.Time
+	wanted   string // 名乗りたい nick
+	nickLen  int
+	ctcpAt   time.Time
+	accepted string // 前に受け付けてもらえたアドレス
 }
 
 // NewClient は、Client を作る。Run を呼ぶとつなぎ始める。
 func NewClient(cfg Config, emit func(Event)) *Client {
 	if cfg.Dial == nil {
 		cfg.Dial = (&net.Dialer{}).DialContext
+		if cfg.Lookup == nil {
+			cfg.Lookup = net.DefaultResolver.LookupHost
+		}
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.DiscardHandler)
@@ -232,35 +238,78 @@ func (c *Client) sleep(ctx context.Context, d time.Duration) bool {
 
 // tryServers は、接続先の候補を順に試す。話せるようになったら、切れるまで戻らない。
 func (c *Client) tryServers(ctx context.Context, round int) (lasted time.Duration, reason string) {
+	reached := false // 1 つでも、サーバまで届いたか
+	failed := func(log *slog.Logger, err error) {
+		log.Warn("接続できない", "理由", describe(err))
+		if !unreached(err) || !reached { // 届いた先で断られた理由があれば、届かなかった理由より優先して知らせる
+			reason, reached = describe(err), !unreached(err)
+		}
+	}
 	for _, server := range c.cfg.Servers {
-		c.log.Info("接続する", "接続先", server)
 		c.emit(Status{State: Connecting, Server: server})
-		// 返事の遅いサーバもあるので、ほかに試す先がないときは長めに待つ
-		patience := answerWait
-		if len(c.cfg.Servers) == 1 || round > 0 {
-			patience = registerWait
-		}
-		s, err := c.open(ctx, server, patience)
-		if err == nil {
-			err = s.run(ctx)
-			c.closeSession(s, err)
-			if s.online {
-				return time.Since(s.onlineAt), describe(err)
-			}
-		}
+		addresses, err := c.addresses(ctx, server)
 		if ctx.Err() != nil || c.quitting() {
 			return 0, ""
 		}
-		reason = describe(err)
-		c.log.Warn("接続できない", "接続先", server, "理由", reason)
+		if err != nil {
+			failed(c.log.With("接続先", server), err)
+		}
+		// 返事の遅いサーバもあるので、ほかに試す先がないときは長めに待つ
+		patience := answerWait
+		if len(c.cfg.Servers) == 1 && len(addresses) == 1 || round > 0 {
+			patience = registerWait
+		}
+		for _, address := range addresses {
+			log := c.log.With("接続先", server, "アドレス", address)
+			log.Info("接続する")
+			s, err := c.open(ctx, server, address, patience, log)
+			if err == nil {
+				err = s.run(ctx)
+				c.closeSession(s, err)
+				if s.online {
+					c.accepted = address
+					return time.Since(s.onlineAt), describe(err)
+				}
+			}
+			if ctx.Err() != nil || c.quitting() {
+				return 0, ""
+			}
+			failed(log, err)
+		}
 	}
 	return 0, reason
 }
 
-func (c *Client) open(ctx context.Context, server string, patience time.Duration) (*session, error) {
+// addresses は、接続先の名前を引いて、試す順に並べる。前に受け付けてもらえたアドレスがあれば、そこから試す。
+// つながっても受け付けてくれないサーバがあるので、net.Dialer のように、つながった 1 つで決めてはいけない。
+func (c *Client) addresses(ctx context.Context, server string) ([]string, error) {
+	if c.cfg.Lookup == nil {
+		return []string{server}, nil
+	}
+	host, port, err := net.SplitHostPort(server)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, answerWait)
+	defer cancel()
+	ips, err := c.cfg.Lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	list := make([]string, len(ips))
+	for i, ip := range ips {
+		list[i] = net.JoinHostPort(ip, port)
+	}
+	if i := slices.Index(list, c.accepted); i > 0 {
+		list[0], list[i] = list[i], list[0]
+	}
+	return list, nil
+}
+
+func (c *Client) open(ctx context.Context, server, address string, patience time.Duration, log *slog.Logger) (*session, error) {
 	dialCtx, cancel := context.WithTimeout(ctx, answerWait)
 	defer cancel()
-	conn, err := c.cfg.Dial(dialCtx, "tcp", server)
+	conn, err := c.cfg.Dial(dialCtx, "tcp", address)
 	if err != nil {
 		return nil, err
 	}
@@ -273,10 +322,10 @@ func (c *Client) open(ctx context.Context, server string, patience time.Duration
 		}
 		conn = secure
 	}
-	c.log.Info("受け付けを待つ", "接続先", server, "アドレス", conn.RemoteAddr().String())
+	log.Info("受け付けを待つ")
 	now := time.Now()
 	return &session{
-		c: c, conn: conn, server: server,
+		c: c, conn: conn, server: server, log: log,
 		lastReceived: now, answerBy: now.Add(patience), registerBy: now.Add(registerWait),
 	}, nil
 }
@@ -288,7 +337,7 @@ func (c *Client) closeSession(s *session, err error) {
 	c.online, c.queue, c.joins, c.manualNick = false, nil, nil, ""
 	c.mu.Unlock()
 	if s.online {
-		c.log.Info("切断", "接続先", s.server, "理由", describe(err))
+		s.log.Info("切断", "理由", describe(err))
 		c.emit(Offline{Reason: describe(err)})
 	}
 }
@@ -298,6 +347,7 @@ type session struct {
 	c      *Client
 	conn   net.Conn
 	server string
+	log    *slog.Logger
 
 	nick     string // いまの nick(名乗りの途中では、試している nick)
 	tries    int
@@ -549,7 +599,7 @@ func (s *session) goOnline(now time.Time) {
 	s.c.mu.Lock()
 	s.c.online = true
 	s.c.mu.Unlock()
-	s.c.log.Info("接続した", "接続先", s.server, "nick", s.nick)
+	s.log.Info("接続した", "nick", s.nick)
 	s.c.emit(Status{State: Connected, Server: s.server})
 	s.c.emit(Online{Nick: s.nick})
 }
@@ -692,6 +742,15 @@ func (s *session) replyVersion(m Message, now time.Time) {
 // SameNick は、nick が同じかを調べる(大文字と小文字は区別しない)。
 func SameNick(a, b string) bool { return strings.EqualFold(a, b) }
 
+// unreached は、サーバまで届かなかった失敗かどうか。
+func unreached(err error) bool {
+	var (
+		dial *net.OpError
+		dns  *net.DNSError
+	)
+	return errors.As(err, &dns) || errors.As(err, &dial) && dial.Op == "dial"
+}
+
 // describe は、切断や失敗の理由を、利用者に見せる言葉にする。
 func describe(err error) string {
 	if p, ok := errors.AsType[problem](err); ok {
@@ -710,6 +769,8 @@ func describe(err error) string {
 		return "ホスト名が見つかりません: " + dns.Name
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return "接続を拒否されました"
+	case errors.Is(err, syscall.EHOSTUNREACH), errors.Is(err, syscall.ENETUNREACH):
+		return "接続先に届きません"
 	case errors.As(err, &cert):
 		return "サーバの証明書を確認できません: " + certProblem(cert.Err)
 	case errors.As(err, &plain):

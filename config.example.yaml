@@ -18,7 +18,7 @@ user:
 
 networks:
   - name: main                    # 画面に出る名前。変えると別のネットワークとみなし、それまでの会話は一覧に出なくなる
-    servers:                      # 上から順に試す
+    servers:                      # 上から順に試す。1 つの名前に複数のアドレスがあれば、それも 1 つずつ試す
       - "irc1.example.com:6667"
       - "irc2.example.com:6667"
     channels:
