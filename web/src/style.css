@@ -728,6 +728,9 @@ time,
   padding: 0;
   margin-bottom: 10px;
 }
+.note + .segments {
+  margin-top: 12px;
+}
 .segments legend {
   padding: 0;
   margin-bottom: 4px;

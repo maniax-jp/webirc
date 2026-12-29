@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findUrls, findWords, nickColor, parseBody, parseFormat, plain } from './format';
-import { arrange, longTime, shortTime, sortConversations } from './log';
+import { arrange, isMinor, longTime, shortTime, sortConversations } from './log';
 import type { Conversation, Kind, Message } from './types';
 
 const text = (body: string) => parseFormat(body).map((p) => [p.text, p.style]);
@@ -197,6 +197,14 @@ describe('発言の並べ方', () => {
         say(at('12:13'), 'aoi', 'notice'),
       ]),
     ).toEqual(['day', '発言', '続き', '発言', '発言', '出入り2', '発言', '発言', '続き', '発言', '続き']);
+  });
+  it('T121: ほかの人の入退室とモードの変更だけを、省ける出来事とみなす', () => {
+    const kinds = (self: boolean) =>
+      (
+        ['privmsg', 'notice', 'action', 'join', 'part', 'quit', 'nick', 'mode', 'topic', 'kick'] as const
+      ).filter((kind) => isMinor({ ...say(at('12:00'), 'rin', kind), self }));
+    expect(kinds(false)).toEqual(['join', 'part', 'quit', 'mode']);
+    expect(kinds(true)).toEqual(['mode']);
   });
   it('日付が変わると、線を入れて続きにしない', () => {
     expect(shape([say(at('23:59', 27), 'kuro'), say(at('00:01'), 'kuro')])).toEqual([

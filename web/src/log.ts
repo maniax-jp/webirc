@@ -13,6 +13,10 @@ export const isSpeech = (m: Message) => m.kind === 'privmsg' || m.kind === 'noti
 const isMove = (m: Message) =>
   m.kind === 'join' || m.kind === 'part' || m.kind === 'quit' || m.kind === 'nick';
 
+/** 会話の流れを追うのに要らない出来事: ほかの人の参加、退出、切断と、モードの変更 */
+export const isMinor = (m: Message) =>
+  m.kind === 'mode' || (!m.self && (m.kind === 'join' || m.kind === 'part' || m.kind === 'quit'));
+
 /** unreadAfter より後の最初の発言の前に、「ここから未読」の線を入れる */
 export function arrange(messages: Message[], unreadAfter: number | null): Item[] {
   const items: Item[] = [];

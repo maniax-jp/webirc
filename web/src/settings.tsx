@@ -96,7 +96,7 @@ function Choice<T extends string>(props: {
 }
 
 function Appearance() {
-  const { theme, dense } = look.value;
+  const { theme, dense, minor } = look.value;
   return (
     <section>
       <h2>この端末の表示</h2>
@@ -120,6 +120,18 @@ function Appearance() {
         onChange={(value) => setLook({ dense: value === 'dense' })}
       />
       <p class="note">高密度では、余白と改行を詰めて、1 画面に多くの発言を出します。</p>
+      <Choice
+        label="入退室とモード変更"
+        options={[
+          ['hide', '隠す'],
+          ['show', '出す'],
+        ]}
+        value={minor ? 'show' : 'hide'}
+        onChange={(value) => setLook({ minor: value === 'show' })}
+      />
+      <p class="note">
+        隠すのは、ほかの人の参加・退出・切断と、モードの変更です。改名、キック、トピックの変更は、いつも出します。
+      </p>
     </section>
   );
 }

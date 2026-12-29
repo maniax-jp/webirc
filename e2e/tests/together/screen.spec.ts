@@ -87,6 +87,8 @@ test('T98 HTML を含む文は、文字のまま表示し、実行しない', as
   );
   kuro.send(`NOTICE ${channel} :${attack}`, `TOPIC ${channel} :${attack}`, `PART ${channel} :${attack}`);
   for (const page of [phone, pc]) {
+    await page.goto(`${site}#/settings`);
+    await page.getByLabel('出す', { exact: true }).check(); // 退出の理由も調べる
     await openRoom(page, { id });
     await expect(page.locator('.m.sys', { hasText: '退出' })).toContainText(attack);
     await expect(page.locator('.m:not(.sys) p').first()).toHaveText(attack);

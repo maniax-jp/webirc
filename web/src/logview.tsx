@@ -2,7 +2,8 @@
 import { Component, type ComponentChildren, createRef } from 'preact';
 import { ignore } from './api';
 import { nickColor } from './format';
-import { arrange, clock, describe, type Item, isSpeech } from './log';
+import { arrange, clock, describe, type Item, isMinor, isSpeech } from './log';
+import { look } from './look';
 import type { Pending } from './outbox';
 import { cancel, resend } from './outbox';
 import type { Log, Reply } from './store';
@@ -121,7 +122,10 @@ export class LogView extends Component<Props, { bottom: boolean }> {
   };
 
   override render({ log, replies, pending, words, line, passed, target, nick, network, onEdit }: Props) {
-    const items = arrange(log.messages, line);
+    const shown = look.value.minor
+      ? log.messages
+      : log.messages.filter((m) => !isMinor(m) || m.id === target);
+    const items = arrange(shown, line);
     const last = log.messages.at(-1)?.id ?? 0;
     return (
       <div class="log-frame">

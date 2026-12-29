@@ -1,5 +1,6 @@
-// 端末ごとの見た目: 明るさと密度
+// 端末ごとの見た目: 明るさ、密度、入退室を出すか
 import { chromium, type Locator, type Page } from '@playwright/test';
+import { Irc } from '../../lib/irc.ts';
 import { arrived, expect, openRoom, said, site, test, unique } from '../../lib/site.ts';
 
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -257,6 +258,7 @@ test('T69 高密度にすると、見本と同じ会話で、iPhone に 24 件�
     const count = async (density: string) => {
       await page.goto(`${site}#/settings`);
       await page.getByLabel(density).check();
+      await page.getByLabel('出す', { exact: true }).check(); // 見本には、入退室の行もある
       await openRoom(page, room);
       await page.reload(); // 読んだことにならないように、開き直して、未読の線を出す
       await expect(said(page, 'rin: 自分は少し遅れます')).toBeInViewport();
@@ -278,6 +280,58 @@ test('T69 高密度にすると、見本と同じ会話で、iPhone に 24 件�
     expect(await count('標準'), `${kind} を標準に戻した後`).toBe(standard);
     await page.close();
   }
+});
+
+test('T121 ほかの人の入退室とモードの変更は、設定で「出す」を選んだ端末にだけ出る', async ({
+  kuro,
+  api,
+  phone,
+  pc,
+}) => {
+  const name = unique('#ev'); // kuro が先に入って、モードを変える権限を持つ
+  await kuro.join(name);
+  const room = { name, id: await api.join(name) };
+  const [aoi, rin] = [await Irc.connect(unique('aoi')), await Irc.connect(unique('rin'))];
+  const renamed = unique('ao');
+  kuro.say(room.name, '前の発言');
+  await arrived(api, room, '前の発言');
+  for (const irc of [aoi, rin]) await irc.join(room.name);
+  aoi.send(`NICK ${renamed}`, `PART ${room.name} :また明日`);
+  await kuro.wait(/ PART /);
+  rin.close();
+  await kuro.wait(/ QUIT /);
+  // 1 回に読み込む数(100)より多く続いても、その前の発言まで読み込む
+  for (let i = 0; i < 3; i++) {
+    const turns = Array.from({ length: 50 }, (_, n) => `MODE ${room.name} ${n % 2 ? '-' : '+'}m`);
+    kuro.send(...turns, `PING mode${i}`);
+    await kuro.wait(new RegExp(` PONG .*mode${i}$`), 15_000);
+  }
+  kuro.say(room.name, '後の発言');
+  await arrived(api, room, '後の発言');
+
+  const events = (page: Page) => page.locator('.m.sys');
+  const minor = (page: Page) =>
+    events(page).filter({ hasText: /モードを変更|また明日|切断|(?<!Taro) が参加/ });
+  for (const page of [phone, pc]) {
+    await openRoom(page, room);
+    await expect(said(page, '前の発言')).toBeVisible();
+    await expect(said(page, '後の発言')).toBeVisible();
+    await expect(events(page).filter({ hasText: `が ${renamed} に改名` })).toBeVisible();
+    await expect(events(page).filter({ hasText: 'Taro が参加' })).toHaveCount(1);
+    await expect(minor(page)).toHaveCount(0);
+  }
+
+  await phone.goto(`${site}#/settings`);
+  await expect(phone.getByLabel('隠す', { exact: true })).toBeChecked();
+  await phone.getByLabel('出す', { exact: true }).check();
+  await openRoom(phone, room);
+  await phone.reload(); // 開き直しても、選んだまま
+  await expect(events(phone).filter({ hasText: 'モードを変更' }).last()).toBeVisible();
+  await pc.reload();
+  await expect(said(pc, '後の発言')).toBeVisible();
+  await expect(minor(pc)).toHaveCount(0);
+  aoi.close();
+  await api.call('DELETE', `conversations/${room.id}`);
 });
 
 test('T118 画面の倍率がいくつでも、入力欄のスクロールバーは、入りきらないときだけ出る', async ({
