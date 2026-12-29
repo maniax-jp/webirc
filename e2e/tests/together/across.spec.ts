@@ -174,6 +174,15 @@ test('T71 PC では、Ctrl+K で会話を探して移れる', async ({ kuro, roo
   await arrived(api, room, '2 つ目の印');
   await openRoom(pc, room);
   const field = pc.getByLabel('探す語句');
+  // すぐに打ち始めても取りこぼさないように、画面を描くのを待たずに、欄に移る
+  const focused = await pc.evaluate(async () => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    for (let i = 0; i < 100; i++) await Promise.resolve();
+    return document.activeElement?.getAttribute('aria-label');
+  });
+  expect(focused).toBe('探す語句');
+  await pc.keyboard.press('Escape');
+  await expect(pc.locator('.compose textarea')).toBeVisible();
   await pc.keyboard.press('Control+k');
   await expect(field).toBeFocused();
   await pc.keyboard.type(room.name.slice(1).toUpperCase());
@@ -194,6 +203,7 @@ test('T71 PC では、Ctrl+K で会話を探して移れる', async ({ kuro, roo
   await expect(pc.locator('.m.found p')).toHaveText('1 つ目の印');
   // 絞り込みの欄では、↑↓ は、その欄の値を変える
   await pc.keyboard.press('Control+k');
+  await expect(field).toBeFocused();
   const conv = pc.getByRole('combobox', { name: '会話' });
   await conv.focus();
   await pc.keyboard.press('ArrowDown');

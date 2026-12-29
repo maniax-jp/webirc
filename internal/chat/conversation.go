@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/maniax-jp/webirc/internal/irc"
 	"github.com/maniax-jp/webirc/internal/store"
 )
 
@@ -15,11 +16,12 @@ type conversation struct {
 	net   *network // 設定ファイルから消えたネットワークの会話では nil
 	order int      // 設定ファイルに書いた順
 
-	joined   bool
-	entering bool   // 参加してから、参加者の一覧がそろうまでの間
-	leaving  bool   // 退出の操作をして、サーバの返事を待っている
-	unwanted bool   // 参加していない間に閉じた。待っていた参加の返事が後から来たら、すぐに退出する
-	problem  string // 参加できない理由
+	joined    bool
+	entering  bool         // 参加してから、参加者の一覧がそろうまでの間
+	leaving   bool         // 退出の操作をして、サーバの返事を待っている
+	returning *irc.Channel // 退出の返事を待つ間に、また参加するように頼まれた。退出できたら入り直す
+	unwanted  bool         // 参加していない間に閉じた。待っていた参加の返事が後から来たら、すぐに退出する
+	problem   string       // 参加できない理由
 
 	regain      *regain   // オペ権限を取り戻している途中
 	regainAfter time.Time // これより前は、取り戻そうとしない
@@ -70,7 +72,7 @@ func (c *conversation) removeMember(nick string) bool {
 
 // leave は、チャンネルにいない状態にする。
 func (c *conversation) leave() {
-	c.joined, c.entering, c.leaving = false, false, false
+	c.joined, c.entering, c.leaving, c.returning = false, false, false, nil
 	c.members, c.names = nil, nil
 	c.topic, c.topicBy, c.topicAt = "", "", time.Time{}
 }

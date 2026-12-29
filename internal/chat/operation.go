@@ -143,7 +143,7 @@ func (n *network) startJoin(name, key string) (*waiter, error) {
 		return nil, Problem("チャンネル名は # で始めてください。空白とカンマは使えません")
 	}
 	c := n.find(name)
-	if c != nil && c.joined { // すでに参加しているので、待たずに終わる
+	if c != nil && c.joined && !c.leaving { // すでに参加しているので、待たずに終わる
 		w := &waiter{net: n, result: make(chan error, 1), conv: c.ID}
 		w.finish(nil)
 		return w, nil
@@ -154,7 +154,11 @@ func (n *network) startJoin(name, key string) (*waiter, error) {
 	if c != nil {
 		c.unwanted = false
 	}
-	n.client.Join(irc.Channel{Name: name, Key: key})
+	if ch := (irc.Channel{Name: name, Key: key}); c != nil && c.leaving {
+		c.returning = &ch
+	} else {
+		n.client.Join(ch)
+	}
 	var w *waiter
 	w = n.wait(func(m irc.Message) (bool, error) {
 		if m.Command == "JOIN" {
@@ -196,7 +200,7 @@ func (h *Hub) Close(id int64, reason string) error {
 }
 
 func (h *Hub) close(c *conversation, reason string) {
-	c.unwanted = !c.joined && c.net.online
+	c.unwanted, c.returning = !c.joined && c.net.online, nil
 	if c.joined {
 		params := []string{c.Name}
 		if reason != "" {

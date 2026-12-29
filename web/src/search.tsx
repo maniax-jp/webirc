@@ -1,6 +1,6 @@
 // 検索の画面。PC では、会話の切り替えにも使う(Ctrl+K)
 import { effect, signal } from '@preact/signals';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { call, ignore, loggedOut } from './api';
 import { touch, wide } from './device';
 import { fold } from './format';
@@ -74,7 +74,8 @@ export function Search() {
   const [open, setOpen] = useState(filtered > 0);
   const [at, setAt] = useState(0); // キーで選んでいるもの
 
-  useEffect(() => {
+  // useEffect は描いた後に動く。その前に打った文字や、選んだ欄を取り違えないように、すぐに移る
+  useLayoutEffect(() => {
     field = input.current;
     if (!touch || wanted) focusSearch();
     call<{ conversations: Source[] }>('GET', 'conversations').then(({ conversations }) => {

@@ -529,6 +529,7 @@ func TestCloseWhileJoining(t *testing.T) {
 			t.Error("閉じたチャンネルが、一覧に戻った")
 		}
 		c.Send(":Taro!~taro@client.test PART #a")
+		c.Quiet(time.Second) // 退出できたことが、伝わるのを待つ
 
 		// 改めて参加したときは、退出しない
 		w.hub.Close(1, "")
@@ -548,6 +549,41 @@ func TestCloseWhileJoining(t *testing.T) {
 		c.Quiet(time.Minute)
 		if a := w.conv("main", "#a"); !a.Joined {
 			t.Errorf("つなぎ直した後: %+v", a)
+		}
+	})
+}
+
+// T25: 退出の返事を待つ間に参加し直したら、退出できてから入り直す。
+func TestJoinWhileLeaving(t *testing.T) {
+	play(t, testConfig(networkConfig("main", "#a")), func(t *testing.T, w *world) {
+		c := w.connect("main")
+		id := w.conv("main", "#a").ID
+		w.hub.Close(id, "")
+		c.Expect("PART #a")
+		var got int64
+		var err error
+		done := make(chan struct{})
+		go func() { got, err = w.hub.Join(context.Background(), "main", "#a", "kagi"); close(done) }()
+		c.Quiet(time.Second) // 先に JOIN を送ると、サーバは無視する
+		c.Send(":Taro!~taro@client.test PART #a")
+		c.Expect("JOIN #a kagi")
+		enter(c, "#a", "@Taro", "kuro")
+		<-done
+		if a := w.conv("main", "#a"); err != nil || got != id || !a.Joined {
+			t.Errorf("入り直した後: %+v, %d, %v", a, got, err)
+		}
+
+		// 入り直すのを待つ間に、また閉じたら、入らない
+		w.hub.Close(id, "")
+		c.Expect("PART #a")
+		go w.hub.Join(context.Background(), "main", "#a", "")
+		c.Quiet(time.Second)
+		w.hub.Close(id, "")
+		c.Expect("PART #a")
+		c.Send(":Taro!~taro@client.test PART #a", ":irc.test 442 Taro #a :You are not on that channel")
+		c.Quiet(time.Minute)
+		if _, ok := w.find("main", "#a"); ok {
+			t.Error("閉じたチャンネルが、一覧に戻った")
 		}
 	})
 }

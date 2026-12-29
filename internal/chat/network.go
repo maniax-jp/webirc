@@ -376,12 +376,16 @@ func (n *network) onPart(m irc.Message, self bool, at time.Time) {
 	}
 	c.removeMember(m.Nick)
 	if self {
+		returning := c.returning
 		c.leave()
 		if r := c.regain; r != nil && r.rejoining {
 			c.problem = "オペ権限を取り戻すために、入り直しています"
 			n.client.Join(irc.Channel{Name: c.Name, Key: n.keyOf(c.Name)})
 		} else {
 			c.regain = nil
+			if returning != nil {
+				n.client.Join(*returning)
+			}
 		}
 	}
 	n.hub.add(c, store.Message{Kind: store.Part, Nick: m.Nick, Body: m.Param(1), Self: self}, at)
